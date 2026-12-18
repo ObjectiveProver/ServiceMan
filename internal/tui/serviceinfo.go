@@ -4,17 +4,18 @@ import (
 	"os"
 	"strings"
 
+	"github.com/ObjectiveProver/whodis"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
-	"serviceman/internal/serviceinfo"
 	"serviceman/internal/systemd"
 )
 
-// A server with a `serviceman-info` subcommand describes itself; the New and
-// Edit Service forms fill their empty fields from it, and a unit tracked as
+// A server with a `whodis` subcommand describes itself; the New and
+// Edit Service forms fill their empty fields from it (the data directory sets
+// WorkingDirectory= and RequiresMountsFor=), and a unit tracked as
 // it is gets its app config from it. Its health URL is set to "auto"
-// (config.AutoURL): looked up from serviceman-info whenever it's checked, so
+// (config.AutoURL): looked up from whodis whenever it's checked, so
 // it's there from the start, follows the port the server picks on its first
 // start and any later change to it.
 
@@ -22,7 +23,7 @@ import (
 type serviceInfoMsg struct {
 	f    *form
 	bin  string
-	info *serviceinfo.Info
+	info *whodis.Info
 }
 
 // execBinary is the program an ExecStart= line runs ("" when it isn't a file
@@ -46,8 +47,8 @@ func execBinary(exec string) string {
 }
 
 // queryServiceInfo asks the form's binary for its service info, off the UI
-// goroutine (a binary gets up to serviceinfo.Timeout to answer).
-func queryServiceInfo(f *form, bin string, cache *serviceinfo.Cache) tea.Cmd {
+// goroutine (a binary gets up to whodis.Timeout to answer).
+func queryServiceInfo(f *form, bin string, cache *whodis.Cache) tea.Cmd {
 	if bin == "" {
 		return nil
 	}
@@ -82,6 +83,9 @@ func (m *Model) applyServiceInfo(msg serviceInfoMsg) {
 			f.get("envfile").ti.SetValue(config.Tilde(p))
 		}
 	}
+	if info.DataDir != nil && *info.DataDir != "" && f.val("datadir") == "" {
+		f.get("datadir").ti.SetValue(config.Tilde(config.ExpandTilde(*info.DataDir)))
+	}
 	if info.ConfigPath != "" && f.val("config") == "" {
 		if _, err := os.Stat(config.ExpandTilde(info.ConfigPath)); err == nil {
 			f.get("config").ti.SetValue(config.Tilde(config.ExpandTilde(info.ConfigPath)))
@@ -91,13 +95,13 @@ func (m *Model) applyServiceInfo(msg serviceInfoMsg) {
 		f.get("url").ti.SetValue(config.AutoURL)
 	}
 	f.info = info
-	m.setMsg("Filled in from %s %s", config.BinaryName(msg.bin), serviceinfo.Command)
+	m.setMsg("Filled in from %s %s", config.BinaryName(msg.bin), whodis.Command)
 }
 
-// unitInfo is a unit's binary and what it said with serviceman-info.
+// unitInfo is a unit's binary and what it said with whodis.
 type unitInfo struct {
 	bin  string
-	info *serviceinfo.Info
+	info *whodis.Info
 }
 
 // unitInfoMsg brings the unitInfo of the user units that have one.
@@ -149,7 +153,7 @@ func distroPath(p string) bool {
 // fillTracked fills in a service about to be tracked from what its binary
 // said: the health URL ("auto") and the app config (when the file exists).
 // Values already set are kept. It tells whether anything was filled in.
-func fillTracked(s *config.Service, info *serviceinfo.Info) bool {
+func fillTracked(s *config.Service, info *whodis.Info) bool {
 	if info == nil {
 		return false
 	}
@@ -167,11 +171,11 @@ func fillTracked(s *config.Service, info *serviceinfo.Info) bool {
 }
 
 // trackedNote is what tracking svc says about its service info.
-func trackedNote(info *serviceinfo.Info, bin string, filled bool) string {
+func trackedNote(info *whodis.Info, bin string, filled bool) string {
 	if info == nil || !filled {
 		return ""
 	}
-	return " — filled in from " + config.BinaryName(bin) + " " + serviceinfo.Command
+	return " — filled in from " + config.BinaryName(bin) + " " + whodis.Command
 }
 
 // healthURL is the URL checked for s: its URL, or for "auto" what its

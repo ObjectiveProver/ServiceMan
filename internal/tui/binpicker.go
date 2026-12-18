@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
-	"serviceman/internal/serviceinfo"
 	"serviceman/internal/systemd"
 )
 
@@ -44,9 +44,9 @@ type binEntry struct {
 	size                 int64
 	mtime                time.Time
 	hints                []string // why it looks like a service: "config", "env file"
-	// info is what it says about itself with `serviceman-info` (nil when it
+	// info is what it says about itself with `whodis` (nil when it
 	// has no such command, or hasn't been asked yet).
-	info *serviceinfo.Info
+	info *whodis.Info
 	// The service that runs it (binLink), found when the dir is scanned so
 	// drawing the list touches no files.
 	svc             config.Service
@@ -91,7 +91,7 @@ func (m *Model) openBinPicker() tea.Cmd {
 // load lists the bin dir now; the picker uses it when it opens. Binaries
 // are not run: only answers they gave before are shown.
 func (p *binPicker) load(m *Model) {
-	peek := func(bin string) *serviceinfo.Info { i, _ := m.infoCache.Peek(bin); return i }
+	peek := func(bin string) *whodis.Info { i, _ := m.infoCache.Peek(bin); return i }
 	p.apply(scanBins(m.cfg.BinDir, m.cfg.Services, m.status, p.self, peek))
 }
 
@@ -108,7 +108,7 @@ func (p *binPicker) reloadCmd(m *Model) tea.Cmd {
 	// scan can read this one while the UI goes on.
 	dir, svcs, status, self := m.cfg.BinDir, append([]config.Service(nil), m.cfg.Services...), m.status, p.self
 	cache := m.infoCache
-	query := func(bin string) *serviceinfo.Info { i, _ := cache.Query(bin); return i }
+	query := func(bin string) *whodis.Info { i, _ := cache.Query(bin); return i }
 	return func() tea.Msg {
 		entries, err := scanBins(dir, svcs, status, self, query)
 		return binsLoadedMsg{p, entries, err}
@@ -132,12 +132,12 @@ func (p *binPicker) apply(entries []binEntry, err string) {
 }
 
 // scanBins lists the executables in dir: binaries that have a service first,
-// then the ones that describe themselves (info, from serviceman-info), then
+// then the ones that describe themselves (info, from whodis), then
 // the ones that look like services (serviceHints), then the rest, each group
 // by name. info gets each binary's service info (ServiceMan itself is never
 // asked). It may run binaries but never waits on the UI, so it runs off the
 // UI goroutine, except with an info that only looks things up.
-func scanBins(dir string, svcs []config.Service, status map[string]systemd.Status, self string, info func(bin string) *serviceinfo.Info) (entries []binEntry, errMsg string) {
+func scanBins(dir string, svcs []config.Service, status map[string]systemd.Status, self string, info func(bin string) *whodis.Info) (entries []binEntry, errMsg string) {
 	des, err := os.ReadDir(dir)
 	if err != nil {
 		errMsg = err.Error()

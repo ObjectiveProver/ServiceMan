@@ -7,6 +7,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/x/ansi"
 
 	"serviceman/internal/config"
@@ -75,7 +76,7 @@ func (m *Model) detailView(w int) string {
 		if u := m.healthURL(*s); u != "" {
 			url += sDim.Render(" → ") + u
 		} else {
-			url += sDim.Render(" (from serviceman-info; no port yet)")
+			url += sDim.Render(" (from " + whodis.Command + "; no port yet)")
 		}
 	}
 	logs := label("Logs", "L") + config.Tilde(m.cfg.LogPath(*s))

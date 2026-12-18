@@ -9,7 +9,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
+
+	"github.com/ObjectiveProver/whodis/configfile"
 
 	"serviceman/internal/config"
 	"serviceman/internal/daemon"
@@ -230,48 +231,5 @@ func daemonCmd(args []string) error {
 }
 
 func configCmd(args []string) error {
-	const use = "usage: serviceman config version|update|path|template [CONFIG]"
-	if len(args) == 0 || len(args) > 2 {
-		return fmt.Errorf(use)
-	}
-	path := config.Path()
-	if len(args) == 2 {
-		path = config.ExpandTilde(args[1])
-	}
-	switch args[0] {
-	case "path":
-		fmt.Println(path)
-	case "template":
-		os.Stdout.Write(configTemplate)
-	case "version":
-		v, err := config.FileVersion(path)
-		if err != nil {
-			return err
-		}
-		switch {
-		case v < config.CurrentVersion:
-			fmt.Printf("%s: version %d, current is %d (serviceman config update adds the new settings)\n", config.Tilde(path), v, config.CurrentVersion)
-		case v > config.CurrentVersion:
-			fmt.Printf("%s: version %d, newer than this ServiceMan's %d\n", config.Tilde(path), v, config.CurrentVersion)
-		default:
-			fmt.Printf("%s: version %d (current)\n", config.Tilde(path), v)
-		}
-	case "update":
-		res, err := config.UpdateFromTemplate(path, configTemplate)
-		if err != nil {
-			return err
-		}
-		if len(res.Added) == 0 && res.OldVersion == res.NewVersion {
-			fmt.Printf("%s is up to date (version %d)\n", config.Tilde(path), res.NewVersion)
-			return nil
-		}
-		msg := fmt.Sprintf("updated %s: version %d → %d", config.Tilde(path), res.OldVersion, res.NewVersion)
-		if len(res.Added) > 0 {
-			msg += ", added " + strings.Join(res.Added, ", ")
-		}
-		fmt.Println(msg)
-	default:
-		return fmt.Errorf(use)
-	}
-	return nil
+	return configfile.Command(os.Stdout, "serviceman", args, config.Path(), configTemplate, config.CurrentVersion)
 }

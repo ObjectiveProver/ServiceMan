@@ -8,11 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ObjectiveProver/whodis"
+	"github.com/ObjectiveProver/whodis/configfile"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
 	"serviceman/internal/daemon"
-	"serviceman/internal/serviceinfo"
 	"serviceman/internal/systemd"
 	"serviceman/internal/watcher"
 )
@@ -61,7 +62,7 @@ type Model struct {
 	// unitsLoading is set while one is being made (loadUnitsCmd).
 	units        *pickerLoadedMsg
 	unitsLoading bool
-	// unitInfo is what the user units' binaries said with serviceman-info,
+	// unitInfo is what the user units' binaries said with whodis,
 	// by service key (unitInfoCmd, after each unit list).
 	unitInfo map[string]unitInfo
 
@@ -71,9 +72,9 @@ type Model struct {
 	bins   *binPicker
 	form   *form
 
-	// infoCache holds binaries' answers to serviceman-info, so the pickers,
+	// infoCache holds binaries' answers to whodis, so the pickers,
 	// redrawn every few seconds, run each binary once (nil: no caching).
-	infoCache *serviceinfo.Cache
+	infoCache *whodis.Cache
 }
 
 func Run() error {
@@ -82,11 +83,11 @@ func Run() error {
 		return err
 	}
 	m := &Model{cfg: cfg, status: map[string]systemd.Status{}, health: map[string]healthResult{},
-		infoCache: &serviceinfo.Cache{}}
+		infoCache: &whodis.Cache{}}
 	if len(cfg.Services) == 0 {
 		m.setMsg("No services tracked yet — press a to add existing ones, c to create one, ? for help")
 	}
-	if v, err := config.FileVersion(config.Path()); err == nil && v < config.CurrentVersion {
+	if v, err := configfile.FileVersion(config.Path()); err == nil && v < config.CurrentVersion {
 		m.setErr("Your config is version %d, current is %d — run `serviceman config update` to add the new settings", v, config.CurrentVersion)
 	}
 	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()

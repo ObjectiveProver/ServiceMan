@@ -16,6 +16,9 @@ type NewUnit struct {
 	Description string
 	ExecStart   string
 	WorkingDir  string
+	// MountsFor is RequiresMountsFor=: the unit starts only once the disk holding it is mounted. The form
+	// sets it to the data directory, with WorkingDir ("-" and the data directory: the server creates it).
+	MountsFor   string
 	Environment string
 	EnvFile     string
 	Restart     string
@@ -66,6 +69,8 @@ func ParseUnit(path string) (u NewUnit, unsupported []string, err error) {
 			switch section + k {
 			case "[Unit]Description":
 				u.Description, known = v, once()
+			case "[Unit]RequiresMountsFor":
+				u.MountsFor, known = v, once()
 			case "[Service]Type":
 				known = v == "simple" && once()
 			case "[Service]WorkingDirectory":
@@ -94,6 +99,9 @@ func ParseUnit(path string) (u NewUnit, unsupported []string, err error) {
 	u.Environment = strings.Join(envs, " ")
 	if u.ExecStart == "" {
 		unsupported = append(unsupported, "no ExecStart=")
+	}
+	if u.MountsFor != "" && u.MountsFor != strings.TrimPrefix(u.WorkingDir, "-") { // the form has one Data directory for both
+		unsupported = append(unsupported, "RequiresMountsFor="+u.MountsFor)
 	}
 	if u.Restart != "no" && !seen["[Service]RestartSec"] {
 		unsupported = append(unsupported, "Restart= without RestartSec=3")
@@ -128,6 +136,9 @@ func (u NewUnit) Render() string {
 	}
 	b.WriteString("# -*- mode: conf-unix -*-  (created by ServiceMan)\n")
 	b.WriteString("[Unit]\nDescription=" + desc + "\n")
+	if u.MountsFor != "" {
+		b.WriteString("RequiresMountsFor=" + u.MountsFor + "\n")
+	}
 	b.WriteString("\n[Service]\nType=simple\n")
 	if u.WorkingDir != "" {
 		b.WriteString("WorkingDirectory=" + u.WorkingDir + "\n")

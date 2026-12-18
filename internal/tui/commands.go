@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/ObjectiveProver/whodis"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
@@ -85,7 +86,7 @@ func init() {
 		}},
 		{"Set URL", "", "Set the URL that's checked to see if the service is healthy", true, func(m *Model, s *config.Service) tea.Cmd {
 			svc := *s
-			p := newPrompt("Health URL for "+svc.Unit+" (empty = none, auto = from serviceman-info): ", svc.URL)
+			p := newPrompt("Health URL for "+svc.Unit+" (empty = none, auto = from "+whodis.Command+"): ", svc.URL)
 			p.onSubmit = func(m *Model, v string) tea.Cmd {
 				v = config.NormalizeURL(strings.TrimSpace(v))
 				if m.updateService(svc, func(s *config.Service) { s.URL = v }) == nil {

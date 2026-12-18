@@ -13,6 +13,8 @@ func TestParseUnitRoundTrip(t *testing.T) {
 		{Name: "web.service", Description: "Web app", ExecStart: "/srv/web --port 3000",
 			WorkingDir: "/srv", Environment: "PORT=3000 MODE=prod", EnvFile: "-/etc/web.env",
 			Restart: "on-failure"},
+		{Name: "cinema.service", Description: "Cinema media server", ExecStart: "/home/u/.local/bin/cinema",
+			WorkingDir: "-/srv/services/cinema", MountsFor: "/srv/services/cinema", Restart: "on-failure"},
 		{Name: "hello.service", Description: "hello", ExecStart: "/home/u/.local/bin/hello",
 			Restart: "no"},
 	}
@@ -41,6 +43,7 @@ func TestParseUnitUnsupported(t *testing.T) {
 		"runas":   "[Service]\nUser=www-data\nExecStart=/bin/app\n",
 		"system":  "[Service]\nExecStart=/bin/app\n[Install]\nWantedBy=multi-user.target\n",
 		"restart": "[Service]\nExecStart=/bin/app\nRestart=always\n",
+		"mounts":  "[Unit]\nRequiresMountsFor=/srv/a\n[Service]\nWorkingDirectory=/srv/b\nExecStart=/bin/app\n",
 	}
 	for name, text := range cases {
 		p := filepath.Join(dir, name+".service")

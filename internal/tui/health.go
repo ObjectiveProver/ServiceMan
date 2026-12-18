@@ -21,7 +21,7 @@ type healthResult struct {
 	err  error
 	// note replaces the check for an "auto" URL that has nothing to check
 	// yet: "no port" (the server hasn't picked one) or "no info" (its binary
-	// doesn't answer serviceman-info).
+	// doesn't answer whodis).
 	note string
 }
 

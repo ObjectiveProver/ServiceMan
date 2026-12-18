@@ -1,5 +1,5 @@
 // Package config holds ServiceMan's settings and tracked services
-// (config.go, merge.go), where its files live (paths.go), and the
+// (config.go), where its files live (paths.go), and the
 // conventions for the services it manages (conventions.go).
 package config
 
@@ -56,7 +56,7 @@ type Config struct {
 }
 
 // AutoURL as a service's health URL means the one its server reports with
-// serviceman-info, looked up whenever it's needed: it follows the server's
+// whodis, looked up whenever it's needed: it follows the server's
 // port, including the one an autoconfigurable server picks on its first
 // start (before that it has none).
 const AutoURL = "auto"

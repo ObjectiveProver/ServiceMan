@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/x/ansi"
 
 	"serviceman/internal/config"
-	"serviceman/internal/serviceinfo"
 	"serviceman/internal/systemd"
 )
 
-// fakeServer writes a binary with a serviceman-info command that reports the
+// fakeServer writes a binary with a whodis command that reports the
 // port in the file next to it ("null" until it's written).
 func fakeServer(t *testing.T) (bin, portFile string) {
 	t.Helper()
@@ -24,8 +24,8 @@ func fakeServer(t *testing.T) (bin, portFile string) {
 	bin, portFile = filepath.Join(dir, "shelf"), filepath.Join(dir, "port")
 	os.WriteFile(portFile, []byte("null"), 0o644)
 	os.WriteFile(bin, []byte(`#!/bin/sh
-[ "$1" = serviceman-info ] || exit 2
-printf '{"serviceman_info":1,"caddyman_info":1,"name":"shelf","description":"Shelf server","args":["serve"],"port":%s,"health_path":"/health","config_path":"","env_file":null,"proxy":{}}' "$(cat `+portFile+`)"
+[ "$1" = whodis ] || exit 2
+printf '{"whodis":1,"name":"shelf","description":"Shelf server","args":["serve"],"port":%s,"health_path":"/health","config_path":"","data_dir":"`+dir+`","env_file":null,"proxy":{}}' "$(cat `+portFile+`)"
 `), 0o755)
 	return bin, portFile
 }
@@ -37,15 +37,34 @@ func TestNewFormFilledFromServiceInfo(t *testing.T) {
 	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 30}
 	cmd := m.openForm(&formPrefill{name: "shelf", exec: bin, watch: true})
 	if cmd == nil {
-		t.Fatal("no serviceman-info query")
+		t.Fatal("no whodis query")
 	}
 	f := m.form
 	f.get("env").ti.SetValue("A=1") // typed while the binary answers
 	m.update(cmd())
-	for id, want := range map[string]string{"desc": "Shelf server", "exec": bin + " serve", "url": "auto", "env": "A=1"} {
+	dir := filepath.Dir(bin)
+	for id, want := range map[string]string{"desc": "Shelf server", "exec": bin + " serve", "url": "auto", "env": "A=1", "datadir": dir} {
 		if got := f.val(id); got != want {
 			t.Errorf("%s = %q, want %q", id, got, want)
 		}
+	}
+	// The data dir becomes the working directory, and the unit waits for its disk.
+	r := f.unit().Render()
+	if !strings.Contains(r, "RequiresMountsFor="+dir+"\n") || !strings.Contains(r, "WorkingDirectory=-"+dir+"\n") {
+		t.Errorf("unit:\n%s", r)
+	}
+	// A data dir that doesn't exist yet is fine: "-" lets the unit start, and the server creates it.
+	missing := filepath.Join(dir, "missing", "data")
+	f.get("datadir").ti.SetValue(missing)
+	if err := f.validate(); err != nil {
+		t.Errorf("missing data dir: %v", err)
+	}
+	if r := f.unit().Render(); !strings.Contains(r, "WorkingDirectory=-"+missing+"\n") {
+		t.Errorf("unit:\n%s", r)
+	}
+	f.get("datadir").ti.SetValue("relative")
+	if err := f.validate(); err == nil || !strings.Contains(err.Error(), "absolute") {
+		t.Errorf("relative data dir: %v", err)
 	}
 }
 
@@ -72,11 +91,11 @@ func TestServiceInfoKeepsWhatWasTyped(t *testing.T) {
 func TestAutoURLFollowsThePort(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	bin, portFile := fakeServer(t)
-	// Like a real server, it names its config file, where the port is saved:
+	// Like a real server, it names its port file, where the port is saved:
 	// the cache asks again when that file changes.
 	script, _ := os.ReadFile(bin)
-	os.WriteFile(bin, []byte(strings.Replace(string(script), `"config_path":""`, `"config_path":"`+portFile+`"`, 1)), 0o755)
-	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 30, infoCache: &serviceinfo.Cache{}}
+	os.WriteFile(bin, []byte(strings.Replace(string(script), `"config_path":""`, `"config_path":"","port_file":"`+portFile+`"`, 1)), 0o755)
+	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 30, infoCache: &whodis.Cache{}}
 	m.update(m.openForm(&formPrefill{name: "shelf", exec: bin})())
 	if got := m.form.val("url"); got != config.AutoURL {
 		t.Fatalf("url before the first start = %q, want auto", got)
@@ -107,7 +126,7 @@ func TestAutoURLFollowsThePort(t *testing.T) {
 	if got := ansi.Strip(m.healthCell(svc)); !strings.HasPrefix(got, "200 ") {
 		t.Errorf("after the first start: %q", got)
 	}
-	if got, want := m.healthURL(svc), "http://localhost:"+port+"/health"; got != want {
+	if got, want := m.healthURL(svc), "http://127.0.0.1:"+port+"/health"; got != want {
 		t.Errorf("healthURL = %q, want %q", got, want)
 	}
 	if got := m.healthURL(config.Service{URL: "http://x/y"}); got != "http://x/y" {
@@ -121,7 +140,7 @@ func TestAutoURLFollowsThePort(t *testing.T) {
 // that only contains a look-alike name is never run.
 func TestBinPickerMarksAutoconfigurable(t *testing.T) {
 	m := binPickerModel(t, "alpha", "zeta")
-	m.infoCache = &serviceinfo.Cache{}
+	m.infoCache = &whodis.Cache{}
 	srv, portFile := fakeServer(t)
 	os.WriteFile(portFile, []byte("20004"), 0o644)
 	os.Symlink(srv, filepath.Join(m.cfg.BinDir, "shelf"))
@@ -142,7 +161,7 @@ func TestBinPickerMarksAutoconfigurable(t *testing.T) {
 		t.Errorf("view lacks the autoconfigurable mark:\n%s", view)
 	}
 	if _, err := os.Stat(ran); err == nil {
-		t.Error("a binary without serviceman-info was run")
+		t.Error("a binary without whodis was run")
 	}
 
 	// Reopened, the picker shows what it learnt at once.
@@ -173,7 +192,7 @@ func TestTrackFillsFromServiceInfo(t *testing.T) {
 	appCfg := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(appCfg, []byte("{}"), 0o644)
 	port := 20004
-	info := &serviceinfo.Info{Version: 1, Port: &port, HealthPath: "/health", ConfigPath: appCfg}
+	info := &whodis.Info{Version: 1, Port: &port, HealthPath: "/health", ConfigPath: appCfg}
 	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 120, h: 30}
 	m.openPicker()
 	m.picker.loaded(pickerLoadedMsg{entries: []systemd.UnitEntry{
@@ -183,7 +202,7 @@ func TestTrackFillsFromServiceInfo(t *testing.T) {
 	}})
 	m.update(unitInfoMsg{
 		"user/shelf.service": {"/bin/shelf", info},
-		"user/late.service":  {"/bin/late", &serviceinfo.Info{Version: 1, HealthPath: "/"}},
+		"user/late.service":  {"/bin/late", &whodis.Info{Version: 1, HealthPath: "/"}},
 	})
 	if view := ansi.Strip(m.View()); strings.Count(view, "autoconfigurable") != 2 {
 		t.Errorf("want 2 units marked autoconfigurable:\n%s", view)

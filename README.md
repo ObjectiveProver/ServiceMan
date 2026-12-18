@@ -13,13 +13,16 @@ you deploy a new binary. Navigation uses Emacs keys.
 ## Quick start
 
 ```
-make install                 # installs ~/.local/bin/serviceman and ~/.config/serviceman/config.json
+make build                   # on the build machine (needs Go): a static ./serviceman
+make install                 # copies it to ~/.local/bin/serviceman and installs ~/.config/serviceman/config.json
 serviceman daemon install    # starts the ServiceMan daemon (logging + watching)
 serviceman                   # opens the TUI
 ```
 
-- If a config already exists, `make install` asks whether to **keep** it (default),
-  **update** it with new settings, or **replace** it (a backup is saved first).
+- `make install` never builds, so the machine you install on needs only `make` and the built
+  `serviceman`, not Go: build on another machine and copy the checkout (or the binary) over.
+- If a config already exists, `make install` asks whether to **update** it with new
+  settings (default), **keep** it as it is, or **replace** it (a backup is saved first).
 - `make uninstall` removes ServiceMan; see [Uninstalling](#uninstalling).
 
 ## What it does
@@ -95,21 +98,39 @@ ServiceMan fills in sensible defaults when your apps follow these:
 - An app's own config lives in `~/.config/<binary>/`.
 - An app's secrets live in `~/.secrets/<binary>.env`; the New Service form uses it
   as the service's .env file when it exists.
-- A server with a `serviceman-info` command (it prints JSON describing itself;
-  `caddyman-info` is the same command, for CaddyMan) is *autoconfigurable*. The New
-  Service list (`c`) and Track Services (`t`) mark it so, and list such binaries with
-  the services. Picking it fills in the New Service form: description, arguments,
-  health URL, app config and .env file. The Edit Service form fills in the ones left
+- A server with a `whodis` command is *autoconfigurable*. The command prints JSON
+  describing the server; the format and the rules a server follows are defined by the
+  [whodis module](https://github.com/ObjectiveProver/whodis), which ServiceMan uses too:
+
+  ```json
+  {"whodis": 1, "name": "app", "description": "App server", "args": [],
+   "port": 10000, "health_path": "/health",
+   "config_path": "~/.config/app/config.json", "port_file": "~/.local/state/app/port",
+   "data_dir": "/srv/services/app", "env_file": null,
+   "proxy": {"https": true, "password": true, "redirect_root": ""}}
+  ```
+
+  On its first start the server picks the first free port on 127.0.0.1 from 10000 up
+  and saves it in its port file (`~/.local/state/<binary>/port`). `whodis` only
+  reads: `port` is `null` until then.
+
+  The New Service list (`c`) and Track Services (`t`) mark it so, and list such
+  binaries with the services. Picking it fills in the New Service form: description, arguments,
+  data directory, health URL, app config and .env file. The data directory becomes the unit's
+  `WorkingDirectory=-<dir>` and `RequiresMountsFor=<dir>`: the service starts only once its disk
+  is mounted, and the `-` lets it start while the directory doesn't exist yet, so the server
+  creates it on its first start. The Edit Service form fills in the ones left
   empty, and tracking an existing unit takes its health URL and app config. The health
-  URL is `auto`: whenever it's checked, it's the one the server reports, so a server
+  URL is `auto`: whenever it's checked, it's the one the server reports
+  (`http://127.0.0.1:<port>/health`), so a server
   that picks its port on its first start is checked as soon as it has one (the HEALTH
   column says `no port` until then), and a port changed later is followed. `auto`
-  works for any service whose binary has `serviceman-info`, in the form, **Set URL**
+  works for any service whose binary has `whodis`, in the form, **Set URL**
   and `serviceman track --url auto`.
-  Only binaries that contain the name `serviceman-info` are asked (in Track Services,
+  Only binaries that contain the name `whodis` are asked (in Track Services,
   only user units outside the distribution's directories), so other programs are
   never run with an argument they don't know. Each binary is asked once, and again
-  when it or its config file changes.
+  when it, its config file or its port file changes.
 
 <img width="1088" height="849" alt="image" src="https://github.com/user-attachments/assets/51d850a0-29af-466a-b29d-e48bf4183a3f" />
 

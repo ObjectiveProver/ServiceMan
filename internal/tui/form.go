@@ -5,12 +5,12 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"serviceman/internal/config"
-	"serviceman/internal/serviceinfo"
 	"serviceman/internal/systemd"
 )
 
@@ -55,18 +55,17 @@ type form struct {
 	context string            // shown dim next to it
 	back    mode              // where C-g returns to
 	edit    *config.Service   // the service being edited; nil for a new one
-	wd      string            // WorkingDirectory= of the unit being edited, kept as is
 	initial map[string]string // text fields' values when the form opened
 
-	// What the binary said with `serviceman-info` (nil if it has no such command).
-	info *serviceinfo.Info
+	// What the binary said with `whodis` (nil if it has no such command).
+	info *whodis.Info
 }
 
 // formPrefill seeds the new-service form (used by the New Service picker).
 type formPrefill struct {
 	name, exec string
 	watch      bool
-	info       *serviceinfo.Info // what the binary said already (picker), if anything
+	info       *whodis.Info // what the binary said already (picker), if anything
 }
 
 // newFields builds the form's fields.
@@ -83,10 +82,11 @@ func newFields() []*field {
 		text("name", "Name", "", ""),
 		text("desc", "Description", "", ""),
 		text("exec", "Run", "", ""),
+		text("datadir", "Data directory", "WorkingDirectory= and RequiresMountsFor=: the service starts once its disk is mounted, and creates the directory if it's missing", ""),
 		text("env", "Environment variables", "KEY=VALUE pairs separated by spaces. Use the .env file for secrets", ""),
 		text("envfile", ".env file", "Optional file with secrets", ""),
 
-		text("url", "Health URL", "Checked regularly to fill the HEALTH column; auto: the one the server reports (serviceman-info)", ""),
+		text("url", "Health URL", "Checked regularly to fill the HEALTH column; auto: the one the server reports ("+whodis.Command+")", ""),
 		text("config", "App config file", "", ""),
 		choice("start", "Start now", "", "yes", "no"),
 		choice("enable", "Enable at boot", "", "yes", "no"),
@@ -138,7 +138,7 @@ func (m *Model) openForm(pre *formPrefill) tea.Cmd {
 	return queryServiceInfo(f, bin, m.infoCache)
 }
 
-// snapshot records the text fields' values, so filling in from serviceman-info
+// snapshot records the text fields' values, so filling in from whodis
 // later leaves alone what was typed meanwhile.
 func (f *form) snapshot() {
 	f.initial = map[string]string{}
@@ -178,7 +178,7 @@ func (m *Model) openEditForm(svc config.Service) tea.Cmd {
 	f.get("name").ti.SetValue(svc.Unit)
 	f.get("desc").ti.SetValue(u.Description)
 	f.get("exec").ti.SetValue(u.ExecStart)
-	f.wd = u.WorkingDir
+	f.get("datadir").ti.SetValue(config.Tilde(strings.TrimPrefix(u.WorkingDir, "-")))
 	f.get("env").ti.SetValue(u.Environment)
 	f.get("envfile").ti.SetValue(config.TildeEnvFile(u.EnvFile))
 	f.get("restart").setChoice(u.Restart)
@@ -247,7 +247,8 @@ func (f *form) unit() systemd.NewUnit {
 		Name:        f.val("name"),
 		Description: f.val("desc"),
 		ExecStart:   f.val("exec"),
-		WorkingDir:  f.wd,
+		WorkingDir:  f.workingDir(),
+		MountsFor:   f.dataDir(),
 		Environment: f.val("env"),
 		EnvFile:     config.ExpandEnvFile(f.val("envfile")),
 		Restart:     f.val("restart"),
@@ -257,8 +258,24 @@ func (f *form) unit() systemd.NewUnit {
 	}
 }
 
+// dataDir is the Data directory field, with "~" expanded (systemd doesn't expand it).
+func (f *form) dataDir() string { return config.ExpandTilde(f.val("datadir")) }
+
+// workingDir is WorkingDirectory= for the data directory. The "-" lets the unit start while the directory
+// doesn't exist yet (systemd would refuse to), so the server can create it on its first start; with
+// RequiresMountsFor= that happens on the mounted disk, never on the one underneath.
+func (f *form) workingDir() string {
+	if d := f.dataDir(); d != "" {
+		return "-" + d
+	}
+	return ""
+}
+
 func (f *form) validate() error {
 	u := f.unit()
+	if d := f.dataDir(); d != "" && !strings.HasPrefix(d, "/") {
+		return fmt.Errorf("Data directory must be an absolute path")
+	}
 	if u.Name == "" {
 		return fmt.Errorf("Name is required")
 	}

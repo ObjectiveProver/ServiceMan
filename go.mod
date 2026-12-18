@@ -3,6 +3,7 @@ module serviceman
 go 1.24.2
 
 require (
+	github.com/ObjectiveProver/whodis v0.0.0-20261218040117-6ddfb23f9174
 	github.com/charmbracelet/bubbles v1.0.0
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
