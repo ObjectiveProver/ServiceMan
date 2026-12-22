@@ -313,7 +313,7 @@ func (p *pager) key(m *Model, msg tea.KeyMsg) tea.Cmd {
 }
 
 // startFilter asks for a filter in the minibuffer, like the services list's:
-// the page shows only the matches as you type; C-g puts the old filter back.
+// the page shows only the matches while typing; C-g puts the old filter back.
 func (p *pager) startFilter(m *Model) {
 	old := p.filter
 	pr := newPrompt("Filter: ", p.filter)

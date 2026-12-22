@@ -21,7 +21,7 @@ func mode(t *testing.T, p string) os.FileMode {
 
 // A new env file made by "Edit env file" is private from the start: the
 // directory 0700 and the file 0600, whatever the umask, even when the editor
-// (e.g. an Emacs server) doesn't run with our umask.
+// (e.g. an Emacs server) doesn't run with ServiceMan's umask.
 func TestEditEnvFileCmdIsPrivate(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -53,7 +53,7 @@ func TestEditEnvFileCmdIsPrivate(t *testing.T) {
 	}
 
 	// An existing file keeps its content and mode (the details box warns
-	// about loose modes; ServiceMan never changes your files on its own).
+	// about loose modes; ServiceMan never changes existing files on its own).
 	os.Chmod(path, 0o640)
 	if out, err := EditEnvFileCmd("true", path).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)

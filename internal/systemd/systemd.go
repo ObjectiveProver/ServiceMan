@@ -12,7 +12,7 @@ import (
 	"serviceman/internal/config"
 )
 
-// IsRoot reports whether we already have root privileges (no sudo needed).
+// IsRoot reports whether ServiceMan already has root privileges (no sudo needed).
 func IsRoot() bool { return os.Geteuid() == 0 }
 
 func scopeArgs(scope config.Scope) []string {

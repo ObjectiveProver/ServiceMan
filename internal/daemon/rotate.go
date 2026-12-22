@@ -16,7 +16,7 @@ type rotating struct {
 }
 
 // Log files are private (0600, new directories 0700): they copy journals
-// only you and admins can read, and services sometimes print secrets.
+// only their owner and admins can read, and services sometimes print secrets.
 func openRotating(path string, max int64, maxFiles int) (*rotating, error) {
 	r := &rotating{path: path, max: max, maxFiles: maxFiles}
 	for i := 1; i <= maxFiles; i++ {

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The log files copy journals that only you (and admins) can read, and
+// The log files copy journals that only their owner (and admins) can read, and
 // services print secrets now and then, so the copies are private too: new
 // directories 0700, files 0600, older world-readable ones tightened.
 func TestLogFilesArePrivate(t *testing.T) {

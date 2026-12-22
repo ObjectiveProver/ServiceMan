@@ -88,7 +88,7 @@ func Run() error {
 		m.setMsg("No services tracked yet — press a to add existing ones, c to create one, ? for help")
 	}
 	if v, err := configfile.FileVersion(config.Path()); err == nil && v < config.CurrentVersion {
-		m.setErr("Your config is version %d, current is %d — run `serviceman config update` to add the new settings", v, config.CurrentVersion)
+		m.setErr("The config is version %d, current is %d — run `serviceman config update` to add the new settings", v, config.CurrentVersion)
 	}
 	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
 	return err
@@ -158,7 +158,7 @@ func fetchStatus(svcs []config.Service) (status map[string]systemd.Status, daemo
 		tracked = tracked || s.Key() == self.Key()
 	}
 	if !user {
-		// Asked on its own so that a user manager we can't reach (no session
+		// Asked on its own so that a user manager that can't be reached (no session
 		// bus) doesn't become the list's error.
 		ch := make(chan string, 1)
 		go func() { ch <- systemd.IsActive(config.User, u) }()

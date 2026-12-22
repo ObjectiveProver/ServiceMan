@@ -1,8 +1,8 @@
 # ServiceMan
 
-A terminal UI for the systemd services *you* care about: your own apps plus
-anything else you pick. It saves their logs to files and can restart them when
-you deploy a new binary. Navigation uses Emacs keys.
+A terminal UI for a chosen set of systemd services: self-written apps plus any others
+worth following. It saves their logs to files and can restart them when a new binary is
+deployed. Navigation uses Emacs keys.
 
 ---
 
@@ -19,15 +19,16 @@ serviceman daemon install    # starts the ServiceMan daemon (logging + watching)
 serviceman                   # opens the TUI
 ```
 
-- `make install` never builds, so the machine you install on needs only `make` and the built
-  `serviceman`, not Go: build on another machine and copy the checkout (or the binary) over.
+- `make install` never builds, so the machine it runs on needs only `make` and the built
+  `serviceman`, not Go: build on another machine and copy the checkout (or the binary)
+  over.
 - If a config already exists, `make install` asks whether to **update** it with new
   settings (default), **keep** it as it is, or **replace** it (a backup is saved first).
 - `make uninstall` removes ServiceMan; see [Uninstalling](#uninstalling).
 
 ## What it does
 
-- Shows only the services you track, with their state, boot setting and health.
+- Shows only the tracked services, with their state, boot setting and health.
 - Creates and edits user units through a form, with an optional preview of the unit file.
 - Follows a service's journal live and saves its logs to files.
 - **Watching:** restarts a service when its binary is replaced, so a deploy is just
@@ -54,9 +55,9 @@ serviceman                   # opens the TUI
 | Give a service its secrets            | `M-x` **Set env file**                            |
 | Open the app's own config             | `M-x` **Edit app config**                         |
 
-ServiceMan creates and edits only **user** units (no sudo). System units can be
-tracked, started, stopped and restarted, but not edited; ServiceMan asks for your
-sudo password when it needs it.
+ServiceMan creates and edits only **user** units (no sudo). System units can be tracked,
+started, stopped and restarted, but not edited; ServiceMan asks for the sudo password when
+it needs it.
 
 ## Keys
 
@@ -87,12 +88,12 @@ sudo password when it needs it.
 - A user service, `serviceman-daemon.service`, that does the logging and watching.
 - Turn it on with `serviceman daemon install` or `D` in the TUI.
 - Logs go to `~/.local/share/serviceman/logs/<unit>.log` and are rotated by size.
-- With watching on, it restarts the service when its binary is replaced (unless you
-  stopped the service) and the details pane shows whether the restart worked.
+- With watching on, it restarts the service when its binary is replaced (unless the
+  service was stopped by hand) and the details pane shows whether the restart worked.
 
 ## Conventions
 
-ServiceMan fills in sensible defaults when your apps follow these:
+ServiceMan fills in sensible defaults for apps that follow these:
 
 - Binaries live in `~/.local/bin`; `c` lists them.
 - An app's own config lives in `~/.config/<binary>/`.
@@ -148,7 +149,7 @@ The config is `~/.config/serviceman/config.json`:
 | `services`        | Tracked services (managed by ServiceMan)                       |
 
 ```
-serviceman config version    # your config's version vs. the current one
+serviceman config version    # the config's version vs. the current one
 serviceman config update     # add new settings (never changes existing ones)
 serviceman config path       # where the config is
 serviceman config template   # the default config
@@ -171,7 +172,7 @@ make uninstall                                     # removes the daemon and the 
 rm -rf ~/.config/serviceman ~/.local/state/serviceman ~/.local/share/serviceman   # config, state, logs
 ```
 
-Services you tracked or created are left as they are.
+Services that were tracked or created are left as they are.
 
 ## License
 

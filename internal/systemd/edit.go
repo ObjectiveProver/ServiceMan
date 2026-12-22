@@ -49,13 +49,13 @@ eval "$SERVICEMAN_EDITOR \"\$SERVICEMAN_FILE\""
 }
 
 // EditFileCmd opens a user service's file (e.g. its app config) in the
-// editor, as you: ServiceMan never edits files as root. No reload.
+// editor, as the current user: ServiceMan never edits files as root. No reload.
 func EditFileCmd(editor, path string) *exec.Cmd { return editFileCmd(editor, path, false) }
 
 // EditEnvFileCmd is EditFileCmd for an env file, which holds secrets:
 // whatever it creates is private (umask 077). A missing file is created
 // empty (0600, its directories 0700) before the editor opens it, so it is
-// private even when the editor doesn't run with our umask (an Emacs server),
+// private even when the editor doesn't run with ServiceMan's umask (an Emacs server),
 // and removed again when nothing was saved in it.
 func EditEnvFileCmd(editor, path string) *exec.Cmd { return editFileCmd(editor, path, true) }
 

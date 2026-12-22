@@ -24,7 +24,7 @@ import (
 //go:embed config.template.json
 var configTemplate []byte
 
-const usage = `ServiceMan — manage your tracked systemd services
+const usage = `ServiceMan — manage a set of tracked systemd services
 
 Usage:
   serviceman                     open the TUI

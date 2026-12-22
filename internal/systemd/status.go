@@ -54,7 +54,7 @@ const (
 
 // QuickExit reports whether the service isn't running because its program
 // exited on its own within QuickExitAfter of starting. Oneshot units are
-// meant to exit and never count; neither does stopping a service yourself.
+// meant to exit and never count; neither does stopping a service by hand.
 func (st Status) QuickExit() QuickExitKind {
 	switch {
 	case st.Type == "oneshot", st.MainPID > 0, st.ActiveState == "active",

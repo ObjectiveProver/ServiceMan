@@ -55,7 +55,7 @@ func init() {
 		{"Edit service", "e", "Edit the service in a form (opens Emacs if the form can't show all its settings)", true, func(m *Model, s *config.Service) tea.Cmd { return m.openEditForm(*s) }},
 		{"Edit unit file", "", "Edit the unit file in Emacs (for units installed by the system, edits an override file instead)", true, func(m *Model, s *config.Service) tea.Cmd { return m.edit(s, false, "") }},
 		{"Edit override", "", "Edit the service's override file in Emacs", true, func(m *Model, s *config.Service) tea.Cmd { return m.edit(s, true, "") }},
-		{"Reload unit files", "", "Make systemd read the unit files again after you change them (daemon-reload; e does this for you)", true, func(m *Model, s *config.Service) tea.Cmd {
+		{"Reload unit files", "", "Make systemd read the unit files again after they were changed (daemon-reload; e does this by itself)", true, func(m *Model, s *config.Service) tea.Cmd {
 			q, i := systemd.DaemonReloadCmds(s.Scope)
 			return m.runSystemctl(q, i, "systemctl daemon-reload ("+string(s.Scope)+")")
 		}},
@@ -67,7 +67,7 @@ func init() {
 			}
 			return m.editorCmd("view "+p, func(e string) *exec.Cmd { return systemd.ViewCmd(e, p) })
 		}},
-		{"Open URL", "", "Open the health-check URL in your browser (xdg-open)", true, func(m *Model, s *config.Service) tea.Cmd {
+		{"Open URL", "", "Open the health-check URL in the browser (xdg-open)", true, func(m *Model, s *config.Service) tea.Cmd {
 			if s.URL == "" {
 				m.setErr("No URL set for %s (M-x \"Set URL\" sets one)", s.Unit)
 				return nil
@@ -153,7 +153,7 @@ func init() {
 		}},
 		{"Move up", "alt+p", "Move the service up in the list", true, func(m *Model, s *config.Service) tea.Cmd { return m.move(s, -1) }},
 		{"Move down", "alt+n", "Move the service down in the list", true, func(m *Model, s *config.Service) tea.Cmd { return m.move(s, 1) }},
-		{"Filter", "ctrl+s", "Show only the services that match what you type", false, func(m *Model, _ *config.Service) tea.Cmd { return m.startFilter() }},
+		{"Filter", "ctrl+s", "Show only the services that match the typed text", false, func(m *Model, _ *config.Service) tea.Cmd { return m.startFilter() }},
 		{"Refresh", "g", "Update the status of all services now", false, func(m *Model, _ *config.Service) tea.Cmd {
 			m.setMsg("Refreshed")
 			return tea.Batch(m.refreshCmd(), m.healthCmd())
