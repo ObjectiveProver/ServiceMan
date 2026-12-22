@@ -7,11 +7,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/x/ansi"
 
 	"serviceman/internal/config"
 	"serviceman/internal/systemd"
+	"serviceman/internal/whodis"
 )
 
 func (m *Model) detailView(w int) string {

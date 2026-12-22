@@ -4,11 +4,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ObjectiveProver/whodis"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
 	"serviceman/internal/systemd"
+	"serviceman/internal/whodis"
 )
 
 // A server with a `whodis` subcommand describes itself; the New and
@@ -78,13 +78,13 @@ func (m *Model) applyServiceInfo(msg serviceInfoMsg) {
 			f.get("exec").ti.SetValue(info.ExecStart(msg.bin))
 		}
 	}
-	if info.EnvFile != nil && f.val("envfile") == "" {
-		if p := config.ExpandTilde(*info.EnvFile); config.EnvFileProblem(p) != "missing" {
+	if info.EnvFile.Value != "" && f.val("envfile") == "" {
+		if p := config.ExpandTilde(info.EnvFile.Value); config.EnvFileProblem(p) != "missing" {
 			f.get("envfile").ti.SetValue(config.Tilde(p))
 		}
 	}
-	if info.DataDir != nil && *info.DataDir != "" && f.val("datadir") == "" {
-		f.get("datadir").ti.SetValue(config.Tilde(config.ExpandTilde(*info.DataDir)))
+	if info.DataDir.Value != "" && f.val("datadir") == "" {
+		f.get("datadir").ti.SetValue(config.Tilde(config.ExpandTilde(info.DataDir.Value)))
 	}
 	if info.ConfigPath != "" && f.val("config") == "" {
 		if _, err := os.Stat(config.ExpandTilde(info.ConfigPath)); err == nil {
@@ -95,7 +95,24 @@ func (m *Model) applyServiceInfo(msg serviceInfoMsg) {
 		f.get("url").ti.SetValue(config.AutoURL)
 	}
 	f.info = info
+	if later := pendingFields(f, info); later != "" {
+		m.setMsg("Filled in from %s %s; it doesn't know its %s yet: edit the service after its first start", config.BinaryName(msg.bin), whodis.Command, later)
+		return
+	}
 	m.setMsg("Filled in from %s %s", config.BinaryName(msg.bin), whodis.Command)
+}
+
+// pendingFields names the form's empty fields whose value the server will
+// only know once it has run. (The port isn't one: "auto" follows it.)
+func pendingFields(f *form, info *whodis.Info) string {
+	var names []string
+	if info.DataDir.Pending && f.val("datadir") == "" {
+		names = append(names, "data directory")
+	}
+	if info.EnvFile.Pending && f.val("envfile") == "" {
+		names = append(names, ".env file")
+	}
+	return strings.Join(names, " and ")
 }
 
 // unitInfo is a unit's binary and what it said with whodis.

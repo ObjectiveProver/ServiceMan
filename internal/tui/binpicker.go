@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
 	"serviceman/internal/systemd"
+	"serviceman/internal/whodis"
 )
 
 // binPicker is the first step of New Service: a filter, the executables

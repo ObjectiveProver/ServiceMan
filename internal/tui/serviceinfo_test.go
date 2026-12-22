@@ -9,20 +9,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/x/ansi"
 
 	"serviceman/internal/config"
 	"serviceman/internal/systemd"
+	"serviceman/internal/whodis"
 )
 
 // fakeServer writes a binary with a whodis command that reports the
-// port in the file next to it ("null" until it's written).
+// port in the file next to it ("pending" until it's written).
 func fakeServer(t *testing.T) (bin, portFile string) {
 	t.Helper()
 	dir := t.TempDir()
 	bin, portFile = filepath.Join(dir, "shelf"), filepath.Join(dir, "port")
-	os.WriteFile(portFile, []byte("null"), 0o644)
+	os.WriteFile(portFile, []byte(`"pending"`), 0o644)
 	os.WriteFile(bin, []byte(`#!/bin/sh
 [ "$1" = whodis ] || exit 2
 printf '{"whodis":1,"name":"shelf","description":"Shelf server","args":["serve"],"port":%s,"health_path":"/health","config_path":"","data_dir":"`+dir+`","env_file":null,"proxy":{}}' "$(cat `+portFile+`)"
@@ -84,6 +84,18 @@ func TestServiceInfoKeepsWhatWasTyped(t *testing.T) {
 	// A form closed before the answer arrives is left alone.
 	m.form = nil
 	m.update(cmd())
+}
+
+// A data directory or .env file the server doesn't know yet is left empty,
+// never filled in with "pending", and the message says so.
+func TestPendingPathsAreLeftEmpty(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	bin, _ := fakeServer(t)
+	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 30}
+	m.openForm(&formPrefill{name: "shelf", exec: bin, info: &whodis.Info{DataDir: whodis.Path{Pending: true}, EnvFile: whodis.Path{Pending: true}}})
+	if f := m.form; f.val("datadir") != "" || f.val("envfile") != "" || !strings.Contains(m.msg, "data directory and .env file yet") {
+		t.Errorf("datadir %q, envfile %q, msg %q", f.val("datadir"), f.val("envfile"), m.msg)
+	}
 }
 
 // A server without a port yet still gets "auto" in the form; its health is
@@ -191,8 +203,7 @@ func TestTrackFillsFromServiceInfo(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	appCfg := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(appCfg, []byte("{}"), 0o644)
-	port := 20004
-	info := &whodis.Info{Version: 1, Port: &port, HealthPath: "/health", ConfigPath: appCfg}
+	info := &whodis.Info{Port: 20004, HealthPath: "/health", ConfigPath: appCfg}
 	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 120, h: 30}
 	m.openPicker()
 	m.picker.loaded(pickerLoadedMsg{entries: []systemd.UnitEntry{
@@ -202,7 +213,7 @@ func TestTrackFillsFromServiceInfo(t *testing.T) {
 	}})
 	m.update(unitInfoMsg{
 		"user/shelf.service": {"/bin/shelf", info},
-		"user/late.service":  {"/bin/late", &whodis.Info{Version: 1, HealthPath: "/"}},
+		"user/late.service":  {"/bin/late", &whodis.Info{HealthPath: "/"}},
 	})
 	if view := ansi.Strip(m.View()); strings.Count(view, "autoconfigurable") != 2 {
 		t.Errorf("want 2 units marked autoconfigurable:\n%s", view)

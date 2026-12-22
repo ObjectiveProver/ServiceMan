@@ -5,13 +5,13 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/ObjectiveProver/whodis"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"serviceman/internal/config"
 	"serviceman/internal/systemd"
+	"serviceman/internal/whodis"
 )
 
 type field struct {

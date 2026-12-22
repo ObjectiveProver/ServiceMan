@@ -5,11 +5,11 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/ObjectiveProver/whodis"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
 	"serviceman/internal/systemd"
+	"serviceman/internal/whodis"
 )
 
 // command is a named action, reachable by key and by M-x.

@@ -10,9 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/ObjectiveProver/whodis/configfile"
-
 	"serviceman/internal/config"
+	"serviceman/internal/configfile"
 	"serviceman/internal/daemon"
 	"serviceman/internal/systemd"
 	"serviceman/internal/tui"

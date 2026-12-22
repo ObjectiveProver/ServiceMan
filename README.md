@@ -100,8 +100,9 @@ ServiceMan fills in sensible defaults for apps that follow these:
 - An app's secrets live in `~/.secrets/<binary>.env`; the New Service form uses it
   as the service's .env file when it exists.
 - A server with a `whodis` command is *autoconfigurable*. The command prints JSON
-  describing the server; the format and the rules a server follows are defined by the
-  [whodis module](https://github.com/ObjectiveProver/whodis), which ServiceMan uses too:
+  describing the server; the format and the rules for both sides are defined by the
+  [whodis contract](https://github.com/ObjectiveProver/whodis), of which ServiceMan reads
+  version 1:
 
   ```json
   {"whodis": 1, "name": "app", "description": "App server", "args": [],
@@ -111,9 +112,9 @@ ServiceMan fills in sensible defaults for apps that follow these:
    "proxy": {"https": true, "password": true, "redirect_root": ""}}
   ```
 
-  On its first start the server picks the first free port on 127.0.0.1 from 10000 up
-  and saves it in its port file (`~/.local/state/<binary>/port`). `whodis` only
-  reads: `port` is `null` until then.
+  A value that isn't defined yet is `"pending"`: a server that picks its port on its
+  first start answers `"port": "pending"` until then. A data directory or .env file that
+  is pending is left empty in the forms, with a message that says so.
 
   The New Service list (`c`) and Track Services (`t`) mark it so, and list such
   binaries with the services. Picking it fills in the New Service form: description, arguments,

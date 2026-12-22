@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ObjectiveProver/whodis"
-	"github.com/ObjectiveProver/whodis/configfile"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"serviceman/internal/config"
+	"serviceman/internal/configfile"
 	"serviceman/internal/daemon"
 	"serviceman/internal/systemd"
 	"serviceman/internal/watcher"
+	"serviceman/internal/whodis"
 )
 
 type mode int
