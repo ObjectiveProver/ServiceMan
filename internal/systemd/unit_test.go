@@ -15,6 +15,8 @@ func TestParseUnitRoundTrip(t *testing.T) {
 			Restart: "on-failure"},
 		{Name: "cinema.service", Description: "Cinema media server", ExecStart: "/home/u/.local/bin/cinema",
 			WorkingDir: "-/srv/services/cinema", MountsFor: "/srv/services/cinema", Restart: "on-failure"},
+		{Name: "photos.service", Description: "Photos", ExecStart: "/home/u/.local/bin/photos",
+			WorkingDir: "-/srv/my photos", MountsFor: "/srv/my photos", Restart: "on-failure"},
 		{Name: "hello.service", Description: "hello", ExecStart: "/home/u/.local/bin/hello",
 			Restart: "no"},
 	}
@@ -28,6 +30,22 @@ func TestParseUnitRoundTrip(t *testing.T) {
 		if got.Render() != want.Render() {
 			t.Errorf("%s: round trip differs:\n%s\nwant:\n%s", want.Name, got.Render(), want.Render())
 		}
+	}
+}
+
+// RequiresMountsFor= is a list, so a path with a space goes in quotes; WorkingDirectory= takes the whole line.
+func TestRenderPathWithSpace(t *testing.T) {
+	got := NewUnit{Name: "photos", ExecStart: "/bin/photos", WorkingDir: "-/srv/my photos", MountsFor: "/srv/my photos"}.Render()
+	for _, want := range []string{"\nRequiresMountsFor=\"/srv/my photos\"\n", "\nWorkingDirectory=-/srv/my photos\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%s", want, got)
+		}
+	}
+	// Units written before the quotes still open in the form.
+	p := filepath.Join(t.TempDir(), "photos.service")
+	os.WriteFile(p, []byte(strings.ReplaceAll(got, `"`, "")), 0o644)
+	if u, unsupported, err := ParseUnit(p); err != nil || len(unsupported) > 0 || u.Render() != got {
+		t.Errorf("err=%v unsupported=%q:\n%s", err, unsupported, u.Render())
 	}
 }
 

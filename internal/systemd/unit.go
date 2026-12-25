@@ -70,7 +70,7 @@ func ParseUnit(path string) (u NewUnit, unsupported []string, err error) {
 			case "[Unit]Description":
 				u.Description, known = v, once()
 			case "[Unit]RequiresMountsFor":
-				u.MountsFor, known = v, once()
+				u.MountsFor, known = unquotePath(v), once()
 			case "[Service]Type":
 				known = v == "simple" && once()
 			case "[Service]WorkingDirectory":
@@ -137,7 +137,7 @@ func (u NewUnit) Render() string {
 	b.WriteString("# -*- mode: conf-unix -*-  (created by ServiceMan)\n")
 	b.WriteString("[Unit]\nDescription=" + desc + "\n")
 	if u.MountsFor != "" {
-		b.WriteString("RequiresMountsFor=" + u.MountsFor + "\n")
+		b.WriteString("RequiresMountsFor=" + quotePath(u.MountsFor) + "\n")
 	}
 	b.WriteString("\n[Service]\nType=simple\n")
 	if u.WorkingDir != "" {
@@ -155,6 +155,23 @@ func (u NewUnit) Render() string {
 	}
 	b.WriteString("\n[Install]\nWantedBy=" + wantedBy + "\n")
 	return b.String()
+}
+
+// quotePath is a path as RequiresMountsFor= takes it: a list separated by spaces, so a path with one goes in
+// quotes. (WorkingDirectory= and EnvironmentFile= take the whole line.)
+func quotePath(p string) string {
+	if strings.ContainsAny(p, " \t") {
+		return `"` + p + `"`
+	}
+	return p
+}
+
+// unquotePath is the inverse of quotePath.
+func unquotePath(v string) string {
+	if p := strings.TrimSuffix(strings.TrimPrefix(v, `"`), `"`); quotePath(p) == v {
+		return p
+	}
+	return v
 }
 
 // resolveExec makes the executable absolute so the unit is unambiguous: a
