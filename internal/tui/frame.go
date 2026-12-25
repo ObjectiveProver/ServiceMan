@@ -48,6 +48,8 @@ func (m *Model) keyHints() string {
 		}
 	case modeTimers:
 		keys = []string{"Back", "q", "Run now", "r", "Turn on/off", "s", "Journal", "RET", "Status", "i", "Move", "C-n/C-p"}
+	case modeHistory:
+		keys = []string{"Back", "q", "Journal around it", "RET", "Filter", "C-s", "Move", "C-n/C-p"}
 	case modePicker:
 		keys = []string{"Back", "C-g", "Type to filter", "", "Track/Untrack", "RET", "Move", "C-n/C-p"}
 	case modeBinPicker:

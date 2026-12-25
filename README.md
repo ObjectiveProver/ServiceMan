@@ -57,6 +57,7 @@ serviceman                   # opens the TUI
 | Find out why a service stopped        | `M-x` **Why did it stop**                         |
 | See everything that has failed        | `C-x p`                                           |
 | See what runs on a timer              | `C-x t`; `r` there runs it now                    |
+| See what happened while away          | `C-x h`                                           |
 | Look for mistakes in a unit file      | `M-x` **Check unit file**                         |
 | Give a service its secrets            | `M-x` **Set env file**                            |
 | Open the app's own config             | `M-x` **Edit app config**                         |
@@ -149,9 +150,28 @@ For system services, the ports and the replaced program are only known to root.
 - **In the services list**, a service that a timer starts shows its next run, such as
   `◷ next 03:00`, instead of looking stopped. If its last run failed, it shows that.
 
+## History
+
+**`C-x h`** lists what happened to the tracked services, the latest first: starts, stops,
+restarts, failures with their reason, deploys, and the times they stopped answering at their
+health URL. `C-s` filters, such as `web failed` or `dec 25`, and `RET` opens the service's
+journal around the event. The lower part counts the last week's failures, deploys and
+outages.
+
+- The ServiceMan daemon writes it down, so only what happens while it's on is there in full.
+  What it missed is filled in from systemd and the journal as far as they know it.
+- A service that fails over and over gets one line that says so, not one for each time. Of
+  the services that a timer starts, only failures are recorded, and the first run that works
+  after one.
+- For outages, the daemon asks each health URL once a minute, and every 5 seconds while it
+  doesn't answer. An outage counts after two failed checks in a row, and not in the first
+  30 seconds after a start.
+- It's kept in `~/.local/state/serviceman/history.jsonl`, up to 1 MB (about 8000 events).
+
 ## The ServiceMan daemon
 
-- A user service, `serviceman-daemon.service`, that does the logging and watching.
+- A user service, `serviceman-daemon.service`, that does the logging and watching, and
+  records the history.
 - Turn it on with `serviceman daemon install` or `D` in the TUI.
 - Logs go to `~/.local/share/serviceman/logs/<unit>.log` and are rotated by size.
 - With watching on, it restarts the service when its binary is replaced (unless the

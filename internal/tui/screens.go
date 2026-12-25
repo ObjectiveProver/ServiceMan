@@ -27,7 +27,7 @@ var screenGroups = []screenGroup{
 	{"", true, []screenKey{{"o", "Overview"}, {"i", "Status"}, {"e", "Edit service"}}},
 	{": files in Emacs", true, []screenKey{{"L", "View log file"}, {"U", "Edit unit file"}, {"O", "Edit override"},
 		{"C", "Edit app config"}, {"E", "Edit env file"}}},
-	{"ServiceMan", false, []screenKey{{"l", "Follow all journals"}, {"p", "Problems"}, {"t", "Timers"}, {"c", "New service"}, {"a", "Track services"}, {"?", "Help"}, {"ctrl+c", "Quit"}}},
+	{"ServiceMan", false, []screenKey{{"l", "Follow all journals"}, {"p", "Problems"}, {"t", "Timers"}, {"h", "History"}, {"c", "New service"}, {"a", "Track services"}, {"?", "Help"}, {"ctrl+c", "Quit"}}},
 }
 
 // commandNamed is the command called name, or nil.

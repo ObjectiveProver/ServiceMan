@@ -29,6 +29,7 @@ const (
 	modeBinPicker
 	modeProblems
 	modeTimers
+	modeHistory
 )
 
 type Model struct {
@@ -80,6 +81,7 @@ type Model struct {
 	form     *form
 	problems *problems
 	timers   *timerList
+	history  *historyList
 
 	// nextRuns is when timers next start services, for the ones in the list.
 	nextRuns map[string]nextRun
@@ -393,6 +395,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.timers != nil && msg.timersAll {
 			cmd = tea.Batch(cmd, m.setTimers(msg.timers, msg.timersErr))
 		}
+		if m.history != nil {
+			cmd = tea.Batch(cmd, m.history.read())
+		}
 		if m.pager != nil && m.pager.overview != nil {
 			cmd = tea.Batch(cmd, m.pager.overview.read(m.pager))
 		}
@@ -451,6 +456,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.pager == msg.p { // the viewer wasn't closed meanwhile
 			msg.p.loading = false
 			msg.p.setLines(msg.lines)
+		}
+		return nil
+
+	case historyMsg:
+		if m.history == msg.list {
+			m.history.set(msg)
 		}
 		return nil
 
@@ -513,6 +524,8 @@ func (m *Model) View() string {
 		body = m.form.view(m, m.w, bodyH)
 	case m.mode == modeTimers:
 		body = m.timers.view(m, m.w, bodyH)
+	case m.mode == modeHistory:
+		body = m.history.view(m, m.w, bodyH)
 	case m.mode == modeProblems:
 		body = m.problems.view(m, m.w, bodyH)
 	default:
