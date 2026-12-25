@@ -143,6 +143,9 @@ func (m *Model) listView(w, h int) string {
 		cells := map[string]string{}
 		cells["SCOPE"] = scopeLabel(s.Scope)
 		cells["STATE"] = stateCell(st, known)
+		if r, ok := m.waiting(s); ok {
+			cells["STATE"] = sGreen.Render("◷ ") + sDim.Render("next "+nextClock(r.at, time.Now()))
+		}
 		cells["BOOT"] = bootCell(st.UnitFileState)
 		cells["PID"], cells["RAM"], cells["UPTIME"] = "-", "-", "-"
 		if st.MainPID > 0 {

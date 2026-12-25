@@ -40,7 +40,8 @@ func (m *Model) detailView(w int) string {
 	}
 
 	run := label("Run", "") + orDash(config.Tilde(st.ExecPath))
-	if note := quickExitNote(st); note != "" {
+	_, waiting := m.waiting(*s)
+	if note := quickExitNote(st); note != "" && !waiting { // a timer's service is meant to end
 		run += "  " + note
 	}
 
@@ -51,6 +52,9 @@ func (m *Model) detailView(w int) string {
 			names = append(names, filepath.Base(d))
 		}
 		unit += sDim.Render("  Drop-ins: ") + strings.Join(names, ", ")
+	}
+	if r, ok := m.nextRuns[s.Key()]; ok {
+		unit += sDim.Render("  Timer: ") + r.timer + sDim.Render(", next run in "+humanDur(time.Until(r.at)))
 	}
 	if st.NeedReload {
 		unit += sYellow.Render("  ⟳ changed on disk, systemd hasn't re-read it — M-x \"Reload unit files\"")

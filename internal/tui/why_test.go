@@ -49,6 +49,10 @@ func TestExplainStop(t *testing.T) {
 			"web.service failed to start 3h 20m ago (14:40): its ExecStartPre= command exited with status 1."},
 		"condition": {systemd.Stop{At: at, Skipped: true, Detail: "ConditionPathExists=/x"}, systemd.Status{ActiveState: "inactive"},
 			"web.service wasn't started 3h 20m ago (14:40): ConditionPathExists=/x isn't met."},
+		"oneshot": {systemd.Stop{Started: at.Add(-12 * time.Second), At: at, LastLine: "backed up"}, systemd.Status{Type: "oneshot", ActiveState: "inactive"},
+			"web.service finished 3h 20m ago (14:40), 12s after starting, without an error.\nIts last line: backed up"},
+		"failed oneshot": {systemd.Stop{Started: at.Add(-40 * time.Minute), At: at, NeverUp: true, Result: "exit-code", Code: 1, Status: 2}, systemd.Status{Type: "oneshot", ActiveState: "failed"},
+			"web.service failed 3h 20m ago (14:40), 40m after starting: exited with status 2."},
 		"by itself, time unknown": {systemd.Stop{Started: at}, systemd.Status{ActiveState: "inactive"},
 			"web.service stopped: ended on its own, without an error."},
 	} {

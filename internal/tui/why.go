@@ -107,21 +107,26 @@ func explainStop(unit string, s systemd.Stop, st systemd.Status, now time.Time) 
 	if !s.At.IsZero() {
 		when = fmt.Sprintf(" %s ago (%s)", humanDur(now.Sub(s.At)), clock(s.At, now))
 	}
-	what, why := "stopped", s.Cause()
+	what, why := "stopped", ": "+s.Cause()
 	switch {
 	case s.Skipped:
 		what = "wasn't started"
-	case s.FailedToRun(), s.NeverUp:
+	case s.FailedToRun(), s.NeverUp && st.Type != "oneshot": // a oneshot is starting for as long as it runs
 		what = "failed to start"
 		if s.Detail != "" {
-			why = strings.TrimSuffix(s.Detail, ".")
+			why = ": " + strings.TrimSuffix(s.Detail, ".")
 		}
 	default:
 		if d := s.RanFor(); d > 0 {
 			when += ", " + runDur(d) + " after starting"
 		}
+		if (st.Type == "oneshot" || len(st.TriggeredBy) > 0) && s.Result == "" && !s.Asked && !s.Lost {
+			what, why = "finished", ", without an error"
+		} else if s.NeverUp {
+			what = "failed"
+		}
 	}
-	out := []string{fmt.Sprintf("%s %s%s: %s.", unit, what, when, why)}
+	out := []string{fmt.Sprintf("%s %s%s%s.", unit, what, when, why)}
 	if s.LastLine != "" {
 		out = append(out, "Its last line: "+s.LastLine)
 	}

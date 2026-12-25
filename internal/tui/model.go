@@ -27,6 +27,7 @@ const (
 	modeForm
 	modeBinPicker
 	modeProblems
+	modeTimers
 )
 
 type Model struct {
@@ -77,6 +78,14 @@ type Model struct {
 	bins     *binPicker
 	form     *form
 	problems *problems
+	timers   *timerList
+
+	// nextRuns is when timers next start services, for the ones in the list.
+	nextRuns map[string]nextRun
+
+	// runs is what the journal says about the runs looked at in Problems or
+	// Timers since it was opened.
+	runs map[string]*runInfo
 
 	// infoCache holds binaries' answers to whodis, so the pickers,
 	// redrawn every few seconds, run each binary once (nil: no caching).
@@ -113,6 +122,10 @@ type statusMsg struct {
 
 	failed    []systemd.Failed
 	failedErr error
+
+	timers    []systemd.Timer // when any was wanted (see refreshCmd)
+	timersErr error
+	timersAll bool // they are all the timers, with their units' status
 }
 type actionDoneMsg struct {
 	desc  string
@@ -143,6 +156,7 @@ func (m *Model) refreshCmd() tea.Cmd {
 	m.refreshSeq++
 	seq := m.refreshSeq
 	svcs := append([]config.Service(nil), m.cfg.Services...)
+	allTimers := m.timers != nil
 	return func() tea.Msg {
 		msg := statusMsg{seq: seq}
 		done := make(chan struct{})
@@ -152,6 +166,10 @@ func (m *Model) refreshCmd() tea.Cmd {
 		}()
 		msg.status, msg.daemon, msg.legacy, msg.err = fetchStatus(svcs)
 		msg.watch, _ = watcher.LoadStates(config.WatchStatePath())
+		if allTimers || runByTimer(msg.status) {
+			msg.timers, msg.timersErr = systemd.ListTimers(allTimers)
+			msg.timersAll = allTimers
+		}
 		<-done
 		return msg
 	}
@@ -369,15 +387,19 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if msg.err != nil {
 			m.statusErr = msg.err.Error()
 		}
+		m.nextRuns = nextRuns(msg.timers)
 		cmd := m.setFailed(msg.failed, msg.failedErr)
+		if m.timers != nil && msg.timersAll {
+			cmd = tea.Batch(cmd, m.setTimers(msg.timers, msg.timersErr))
+		}
 		if m.bins != nil {
 			return tea.Batch(cmd, m.bins.reloadCmd(m)) // pick up newly deployed binaries and service changes
 		}
 		return cmd
 
-	case problemInfoMsg:
-		if m.problems != nil {
-			m.problems.info[msg.key] = msg.info
+	case runInfoMsg:
+		if m.runs != nil {
+			m.runs[msg.key] = msg.info
 		}
 		return nil
 
@@ -479,6 +501,8 @@ func (m *Model) View() string {
 		body = m.bins.view(m, m.w, bodyH)
 	case m.mode == modeForm:
 		body = m.form.view(m, m.w, bodyH)
+	case m.mode == modeTimers:
+		body = m.timers.view(m, m.w, bodyH)
 	case m.mode == modeProblems:
 		body = m.problems.view(m, m.w, bodyH)
 	default:

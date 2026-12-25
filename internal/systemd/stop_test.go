@@ -113,14 +113,17 @@ func TestParseStopsWording(t *testing.T) {
 func TestStatusStop(t *testing.T) {
 	at := time.Unix(1798229091, 0)
 	for want, st := range map[string]Status{
-		"exited with status 3":               {ActiveState: "failed", Result: "exit-code", ExitCode: 1, ExitStatus: 3, Changed: at, RunTime: time.Second},
-		"was killed by signal 9 (killed)":    {ActiveState: "failed", Result: "signal", ExitCode: 2, ExitStatus: 9, Changed: at, RunTime: time.Second},
-		"ended on its own, without an error": {ActiveState: "inactive", Result: "success", ExitCode: 1, SelfExit: true, Changed: at, RunTime: time.Second},
-		"was stopped on request (ServiceMan, systemctl, another unit or a shutdown)": {ActiveState: "inactive", Result: "success", Changed: at, RunTime: time.Second},
+		"exited with status 3":               {ActiveState: "failed", Result: "exit-code", ExitCode: 1, ExitStatus: 3, RunStarted: at.Add(-time.Second), Changed: at.Add(time.Hour), RunTime: time.Second},
+		"was killed by signal 9 (killed)":    {ActiveState: "failed", Result: "signal", ExitCode: 2, ExitStatus: 9, RunStarted: at.Add(-time.Second), Changed: at.Add(time.Hour), RunTime: time.Second},
+		"ended on its own, without an error": {ActiveState: "inactive", Result: "success", ExitCode: 1, SelfExit: true, RunStarted: at.Add(-time.Second), Changed: at.Add(time.Hour), RunTime: time.Second},
+		"was stopped on request (ServiceMan, systemctl, another unit or a shutdown)": {ActiveState: "inactive", Result: "success", RunStarted: at.Add(-time.Second), Changed: at.Add(time.Hour), RunTime: time.Second},
 	} {
 		if s := st.Stop(); s.Cause() != want || !s.At.Equal(at) || s.RanFor() != time.Second {
 			t.Errorf("%q, want %q: %+v", s.Cause(), want, s)
 		}
+	}
+	if s := (Status{Type: "oneshot", ActiveState: "inactive", Result: "success", ExitCode: 1, RunStarted: at, RunTime: time.Second}).Stop(); s.Asked {
+		t.Errorf("a oneshot that ended passes for a stopped one: %+v", s)
 	}
 	mount := Status{ActiveState: "failed", Result: "exit-code", Changed: at}
 	if c := mount.Stop().Cause(); c != "its command failed (exit-code)" {

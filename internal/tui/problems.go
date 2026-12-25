@@ -18,24 +18,7 @@ import (
 type problems struct {
 	cursor, offset int
 	listH          int
-	// info is what the journal says about the failures looked at so far, by
-	// problemKey; nil while it's being read.
-	info map[string]*problemInfo
 }
-
-type problemInfo struct {
-	stop foundStop
-	log  []systemd.LogLine
-}
-
-type problemInfoMsg struct {
-	key  string
-	info *problemInfo
-}
-
-// problemLogLines is how many journal lines are read for a failure; the
-// screen shows the last ones that fit.
-const problemLogLines = 40
 
 func problemService(f systemd.Failed) config.Service {
 	return config.Service{Unit: f.Unit, Scope: f.Scope}
@@ -47,7 +30,7 @@ func problemKey(f systemd.Failed) string {
 }
 
 func (m *Model) openProblems() tea.Cmd {
-	m.problems, m.mode = &problems{info: map[string]*problemInfo{}}, modeProblems
+	m.problems, m.runs, m.mode = &problems{}, map[string]*runInfo{}, modeProblems
 	return tea.Batch(m.refreshCmd(), m.problemInfoCmd())
 }
 
@@ -65,16 +48,7 @@ func (m *Model) problemInfoCmd() tea.Cmd {
 	if f == nil {
 		return nil
 	}
-	key, svc, st := problemKey(*f), problemService(*f), f.Status
-	if _, asked := m.problems.info[key]; asked {
-		return nil
-	}
-	m.problems.info[key] = nil
-	return func() tea.Msg {
-		info := &problemInfo{stop: findStop(svc, st)}
-		info.log, _ = systemd.Tail(svc.Scope, svc.Unit, problemLogLines)
-		return problemInfoMsg{key, info}
-	}
+	return m.runInfoCmd(problemKey(*f), problemService(*f), f.Status)
 }
 
 // setFailed takes a new list of failed units. The selected one stays
@@ -96,25 +70,15 @@ func (m *Model) setFailed(failed []systemd.Failed, err error) tea.Cmd {
 }
 
 func (p *problems) key(m *Model, msg tea.KeyMsg) tea.Cmd {
-	last := len(m.failed) - 1
-	page := max(1, p.listH-1)
 	k := msg.String()
+	if c, ok := listNav(k, p.cursor, len(m.failed), p.listH-1); ok {
+		p.cursor = c
+		return m.problemInfoCmd()
+	}
 	switch k {
 	case "q", "ctrl+g", "esc":
 		m.problems, m.mode = nil, modeList
 		return m.refreshCmd()
-	case "ctrl+n", "n", "down":
-		p.cursor++
-	case "ctrl+p", "p", "up":
-		p.cursor--
-	case "ctrl+v", "pgdown":
-		p.cursor += page
-	case "alt+v", "pgup":
-		p.cursor -= page
-	case "alt+up", "alt+<", "home":
-		p.cursor = 0
-	case "alt+down", "alt+>", "end":
-		p.cursor = last
 	case "g":
 		m.setMsg("Refreshed")
 		return m.refreshCmd()
@@ -142,9 +106,8 @@ func (p *problems) key(m *Model, msg tea.KeyMsg) tea.Cmd {
 		return cmd
 	default:
 		m.setErr("%s is undefined in Problems (q to go back)", emacsKey(k))
+		return nil
 	}
-	p.cursor = max(0, min(p.cursor, last))
-	return m.problemInfoCmd()
 }
 
 func (p *problems) view(m *Model, w, h int) string {
@@ -179,13 +142,7 @@ func (p *problems) view(m *Model, w, h int) string {
 	// The list gets up to a third of the screen, the selected failure the rest.
 	h -= 3 // title, separator, column header
 	p.listH = max(1, min(n, max(3, h/3)))
-	if p.cursor < p.offset {
-		p.offset = p.cursor
-	}
-	if p.cursor >= p.offset+p.listH {
-		p.offset = p.cursor - p.listH + 1
-	}
-	p.offset = max(0, min(p.offset, n-p.listH))
+	p.offset = scrollTo(p.cursor, p.offset, p.listH, n)
 	now := time.Now()
 	for i := p.offset; i < p.offset+p.listH; i++ {
 		f := m.failed[i]
@@ -211,41 +168,14 @@ func (m *Model) problemDetail(w, h int) []string {
 	if f == nil {
 		return nil
 	}
-	title := gutter + sBold.Render(f.Unit)
-	if f.Description != "" && f.Description != f.Unit {
-		title += sDim.Render(" — ") + sDesc.Render(f.Description)
-	}
-	out := []string{rule(w), trunc(title, w)}
-	info := m.problems.info[problemKey(*f)]
+	out := []string{rule(w), unitTitle(f.Unit, f.Description, w)}
+	info := m.runs[problemKey(*f)]
 	if info == nil {
 		return append(out, gutter+sDim.Render("Loading…"))
 	}
-	now := time.Now()
-	why, _ := whyLines(problemService(*f), f.Status, info.stop, now)
-	for _, l := range why {
-		for _, s := range strings.Split(ansi.Wrap(l, max(10, w-2*len(gutter)), ""), "\n") {
-			out = append(out, gutter+s)
-		}
-	}
-	room := h - len(out) - 2 // a blank line and the heading
-	if len(info.log) == 0 || room < 1 {
-		return out
-	}
-	out = append(out, "", gutter+sHeader.Render("JOURNAL"))
-	log := info.log[max(0, len(info.log)-room):]
-	for _, l := range log {
-		at := l.Time.Format("15:04:05")
-		if l.Time.Format(time.DateOnly) != now.Format(time.DateOnly) {
-			at = l.Time.Format("Jan 2 15:04:05")
-		}
-		text := strings.ReplaceAll(ansi.Strip(l.Text), "\t", "    ")
-		text, _, _ = strings.Cut(text, "\n")
-		if l.Systemd {
-			text = sDim.Render(strings.TrimPrefix(text, f.Unit+": "))
-		}
-		out = append(out, trunc(gutter+sDim.Render(at)+colGap+text, w))
-	}
-	return out
+	why, _ := whyLines(problemService(*f), f.Status, info.stop, time.Now())
+	out = append(out, wrapLines(why, w)...)
+	return append(out, info.journalView(f.Unit, w, h-len(out))...)
 }
 
 func plural(n int, what string) string {

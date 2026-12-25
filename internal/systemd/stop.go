@@ -117,10 +117,11 @@ func (s Stop) FailedToRun() bool {
 func (st Status) Stop() Stop {
 	s := Stop{At: st.Changed, Result: st.Result, Code: st.ExitCode, Status: st.ExitStatus, Restarts: st.NRestarts}
 	if s.Result == "success" {
-		s.Result, s.Asked = "", !st.SelfExit
+		// A oneshot doesn't get to the active state, so SelfExit can't tell.
+		s.Result, s.Asked = "", !st.SelfExit && st.Type != "oneshot"
 	}
-	if st.RunTime > 0 && !s.At.IsZero() {
-		s.Started = s.At.Add(-st.RunTime)
+	if st.RunTime > 0 && !st.RunStarted.IsZero() {
+		s.Started, s.At = st.RunStarted, st.RunStarted.Add(st.RunTime)
 	}
 	return s
 }

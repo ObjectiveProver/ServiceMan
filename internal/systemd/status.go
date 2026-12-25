@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,15 +35,27 @@ type Status struct {
 	Type       string
 	ExitCode   int           // ExecMainCode: 1 exited, 2 killed, 3 dumped core; 0 = hasn't exited
 	ExitStatus int           // the exit status, or the signal number when killed
-	RunTime    time.Duration // how long the last main process ran (0 = unknown)
+	RunStarted time.Time     // when the last main process started
+	RunTime    time.Duration // how long it ran (0 = unknown)
 	SelfExit   bool          // it ended on its own, not because the unit was stopped
 
 	Result  string    // how the last run ended: "success", "exit-code", "timeout"…
 	Changed time.Time // when the unit got into its current state
+
+	TriggeredBy []string // the timers, sockets and paths that start it
+
+	// Of a timer: the unit it starts, when, how much later at most (systemd
+	// picks a random moment; "" for none), and whether it makes up for runs
+	// missed while the computer was off.
+	Activates   string
+	Schedule    []string
+	RandomDelay string
+	Persistent  bool
 }
 
 var showProps = "Id,Description,LoadState,ActiveState,SubState,UnitFileState,FragmentPath,MainPID,MemoryCurrent,ActiveEnterTimestamp,NRestarts,NeedDaemonReload,ExecStart,DropInPaths,EnvironmentFiles," +
-	"Type,ExecMainCode,ExecMainStatus,ExecMainStartTimestampMonotonic,ExecMainExitTimestampMonotonic,ActiveExitTimestampMonotonic,Result,StateChangeTimestamp"
+	"Type,ExecMainCode,ExecMainStatus,ExecMainStartTimestamp,ExecMainStartTimestampMonotonic,ExecMainExitTimestampMonotonic,ActiveExitTimestampMonotonic,Result,StateChangeTimestamp," +
+	"TriggeredBy,Unit,TimersCalendar,TimersMonotonic,RandomizedDelayUSec,Persistent"
 
 // QuickExitAfter is how soon after starting an exit counts as "right away".
 const QuickExitAfter = 5 * time.Second
@@ -136,6 +149,7 @@ func Show(scope config.Scope, units []string) (map[string]Status, error) {
 		}
 		st := Status{Unit: units[i]}
 		var start, exit, activeExit int64
+		calendars := 0
 		for _, line := range strings.Split(blk, "\n") {
 			k, v, ok := strings.Cut(line, "=")
 			if !ok {
@@ -166,6 +180,28 @@ func Show(scope config.Scope, units []string) (map[string]Status, error) {
 				st.Changed = parseUnixTime(v)
 			case "Result":
 				st.Result = v
+			case "TriggeredBy":
+				st.TriggeredBy = strings.Fields(v)
+			case "Unit":
+				st.Activates = v
+			case "TimersCalendar", "TimersMonotonic":
+				// What repeats comes first: OnCalendar=, then OnUnitActiveSec=.
+				switch s := parseSchedule(v); {
+				case s == "":
+				case k == "TimersCalendar":
+					st.Schedule = slices.Insert(st.Schedule, calendars, s)
+					calendars++
+				case strings.HasPrefix(s, "every "):
+					st.Schedule = slices.Insert(st.Schedule, calendars, s)
+				default:
+					st.Schedule = append(st.Schedule, s)
+				}
+			case "RandomizedDelayUSec":
+				if v != "0" {
+					st.RandomDelay = v
+				}
+			case "Persistent":
+				st.Persistent = v == "yes"
 			case "NRestarts":
 				st.NRestarts, _ = strconv.Atoi(v)
 			case "NeedDaemonReload":
@@ -186,6 +222,8 @@ func Show(scope config.Scope, units []string) (map[string]Status, error) {
 				st.ExitCode, _ = strconv.Atoi(v)
 			case "ExecMainStatus":
 				st.ExitStatus, _ = strconv.Atoi(v)
+			case "ExecMainStartTimestamp":
+				st.RunStarted = parseUnixTime(v)
 			case "ExecMainStartTimestampMonotonic":
 				start, _ = strconv.ParseInt(v, 10, 64)
 			case "ExecMainExitTimestampMonotonic":

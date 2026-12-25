@@ -118,6 +118,7 @@ func init() {
 		}},
 		{"Track services", "t", "Pick existing systemd services to add to the list", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openPicker() }},
 		{"Problems", "", "List every unit that has failed, tracked or not, and why", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openProblems() }},
+		{"Timers", "", "List every timer: when it runs next, how its last run went, and a key to run it now", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openTimers() }},
 		{"Toggle watching", "w", "Turn on or off restarting the service when its binary is replaced", true, func(m *Model, s *config.Service) tea.Cmd { return m.toggleWatch(*s) }},
 		{"Edit app config", "C", "Open the app's own config file in Emacs", true, func(m *Model, s *config.Service) tea.Cmd {
 			if m.systemRefused(*s) {

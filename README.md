@@ -54,6 +54,7 @@ serviceman                   # opens the TUI
 | Check that a web service is up        | `M-x` **Set URL**; the HEALTH column shows it     |
 | Find out why a service stopped        | `M-x` **Why did it stop**                         |
 | See everything that has failed        | `C-x p`                                           |
+| See what runs on a timer              | `C-x t`; `r` there runs it now                    |
 | Look for mistakes in a unit file      | `M-x` **Check unit file**                         |
 | Give a service its secrets            | `M-x` **Set env file**                            |
 | Open the app's own config             | `M-x` **Edit app config**                         |
@@ -109,6 +110,16 @@ it needs it.
 
 - For system services, the journal's part of the answer needs membership of the
   `systemd-journal` group (or `adm`).
+
+## Timers
+
+- **Timers (`C-x t`)** lists every timer of the user's and the system's systemd: when it
+  runs next, when it last ran, how that went, and its schedule in words. The ones that are
+  off come last. It opens on the selected service's timer, if it has one.
+- `r` runs the timer's service now, `s` turns the timer on or off (also for the next times
+  the system starts), and `RET` opens the service's journal.
+- **In the services list**, a service that a timer starts shows its next run, such as
+  `◷ next 03:00`, instead of looking stopped. If its last run failed, it shows that.
 
 ## The ServiceMan daemon
 

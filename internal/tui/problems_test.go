@@ -51,7 +51,7 @@ func TestProblemsScreen(t *testing.T) {
 		t.Errorf("no sign that the journal is being read:\n%s", view)
 	}
 	key := problemKey(m.failed[0])
-	delete(m.problems.info, key)
+	delete(m.runs, key)
 	m.Update(m.problemInfoCmd()())
 	view := ansi.Strip(m.View())
 	for _, want := range []string{"Problems    2 failed units", "▸ a.service  user   1m ago       exited with status 3", "  b.mount    sys    1h ago ",
