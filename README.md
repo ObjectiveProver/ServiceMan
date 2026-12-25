@@ -59,6 +59,7 @@ serviceman                   # opens the TUI
 | See what runs on a timer              | `C-x t`; `r` there runs it now                    |
 | See what happened while away          | `C-x h`                                           |
 | See what uses the memory and the CPU  | `C-x r`; `m` and `c` there set limits             |
+| Start everything that failed again    | `M-x` **Restart failed services**                 |
 | Look for mistakes in a unit file      | `M-x` **Check unit file**                         |
 | Give a service its secrets            | `M-x` **Set env file**                            |
 | Open the app's own config             | `M-x` **Edit app config**                         |
@@ -188,6 +189,21 @@ used since it started and its limits. `s` sorts by memory, by CPU, or as in the 
   half of one, with `200` two. A service that needs more is slowed down.
 - A limit applies at once, without a restart, and stays. systemd keeps it in an override file
   under `~/.config/systemd/user.control/`.
+
+## Other commands
+
+These have no key; `M-x` finds them by name.
+
+- **Check health now** asks the service's URL and says what it answers. **Copy URL** puts the
+  URL on the clipboard, also over SSH, if the terminal allows it (tmux needs
+  `set -g set-clipboard on`).
+- **Send signal** sends one, such as `HUP`, to the service's main process.
+- **Mask** keeps a service from being started by anything, until **Unmask**. systemd can't
+  mask a unit whose own file is in `~/.config/systemd/user` (or `/etc/systemd/system`).
+- **Remove overrides** deletes a user service's override files, after asking: its env file
+  setting, its limits, and what was edited over a unit installed by the system.
+- **Edit ServiceMan config** opens the config in the editor. The new one is used once it's
+  saved; with a mistake in it, the old one stays in use.
 
 ## The ServiceMan daemon
 

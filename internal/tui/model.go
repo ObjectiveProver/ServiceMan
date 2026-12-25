@@ -435,6 +435,16 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.health = msg
 		return nil
 
+	case checkedMsg:
+		if m.health == nil {
+			m.health = map[string]health.Result{}
+		}
+		if msg.ok { // the HEALTH column says the same
+			m.health[msg.key] = msg.result
+		}
+		m.setAnswer(msg.answer)
+		return nil
+
 	case daemonDoneMsg:
 		m.daemonBusy = false
 		return m.update(msg.actionDoneMsg)

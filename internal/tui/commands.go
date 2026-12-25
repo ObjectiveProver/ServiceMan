@@ -63,9 +63,14 @@ func init() {
 			}
 			return m.resetFailed(*s)
 		}},
+		{"Restart failed services", "", "Start all tracked services that have failed again", false, func(m *Model, _ *config.Service) tea.Cmd { return m.restartFailed() }},
+		{"Send signal", "", "Send a signal, such as HUP, to the service's main process", true, func(m *Model, s *config.Service) tea.Cmd { return m.sendSignal(*s) }},
+		{"Mask", "", "Keep the service from being started by anything, until it's unmasked", true, func(m *Model, s *config.Service) tea.Cmd { return m.mask(*s) }},
+		{"Unmask", "", "Let the service be started again after Mask", true, func(m *Model, s *config.Service) tea.Cmd { return m.unmask(*s) }},
 		{"Edit service", "e", "Edit the service in a form (opens Emacs if the form can't show all its settings)", true, func(m *Model, s *config.Service) tea.Cmd { return m.openEditForm(*s) }},
 		{"Edit unit file", "", "Edit the unit file in Emacs (for units installed by the system, edits an override file instead)", true, func(m *Model, s *config.Service) tea.Cmd { return m.edit(s, false, "") }},
 		{"Edit override", "", "Edit the service's override file in Emacs", true, func(m *Model, s *config.Service) tea.Cmd { return m.edit(s, true, "") }},
+		{"Remove overrides", "", "Delete the service's override files, such as its env file setting and limits (asks first)", true, func(m *Model, s *config.Service) tea.Cmd { return m.removeOverrides(*s) }},
 		{"Check unit file", "", "Look for mistakes in the unit file and its overrides, such as misspelled settings or a missing program", true, func(m *Model, s *config.Service) tea.Cmd { return m.checkUnit(*s) }},
 		{"Reload unit files", "", "Make systemd read the unit files again after they were changed (daemon-reload; e does this by itself)", true, func(m *Model, s *config.Service) tea.Cmd {
 			q, i := systemd.DaemonReloadCmds(s.Scope)
@@ -80,13 +85,8 @@ func init() {
 			return m.editorCmd("view "+p, func(e string) *exec.Cmd { return systemd.ViewCmd(e, p) })
 		}},
 		{"Open URL", "", "Open the health-check URL in the browser (xdg-open)", true, func(m *Model, s *config.Service) tea.Cmd {
-			if s.URL == "" {
-				m.setErr("No URL set for %s (M-x \"Set URL\" sets one)", s.Unit)
-				return nil
-			}
-			u := m.healthURL(*s)
+			u := m.urlOf(*s)
 			if u == "" {
-				m.setErr("%s's URL is auto, and its server has no port yet (it picks one on its first start)", s.Unit)
 				return nil
 			}
 			if err := exec.Command("xdg-open", u).Start(); err != nil {
@@ -96,6 +96,8 @@ func init() {
 			}
 			return nil
 		}},
+		{"Copy URL", "", "Copy the health-check URL to the clipboard, also over SSH (if the terminal allows it)", true, func(m *Model, s *config.Service) tea.Cmd { return m.copyURL(*s) }},
+		{"Check health now", "", "Ask the service's health-check URL now, and say what it answers", true, func(m *Model, s *config.Service) tea.Cmd { return m.checkHealth(*s) }},
 		{"Set URL", "", "Set the URL that's checked to see if the service is healthy", true, func(m *Model, s *config.Service) tea.Cmd {
 			svc := *s
 			p := newPrompt("Health URL for "+svc.Unit+" (empty = none, auto = from "+whodis.Command+"): ", svc.URL)
@@ -177,6 +179,7 @@ func init() {
 			return tea.Batch(m.refreshCmd(), m.healthCmd())
 		}},
 		{"Toggle daemon", "D", "Turn the ServiceMan daemon (logging and watching) on or off; press twice to restart it", false, func(m *Model, _ *config.Service) tea.Cmd { return m.toggleDaemon() }},
+		{"Edit ServiceMan config", "", "Open ServiceMan's own config in Emacs, and use it once it's saved", false, func(m *Model, _ *config.Service) tea.Cmd { return m.editConfig() }},
 		{"Run command", "alt+x", "Run a command by name", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openPalette() }},
 		{"Help", "? ctrl+h", "Show the keybindings", false, func(m *Model, _ *config.Service) tea.Cmd { return m.showHelp() }},
 		{"Quit", "q", "Quit ServiceMan", false, func(m *Model, _ *config.Service) tea.Cmd { return m.quit() }},

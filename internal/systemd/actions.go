@@ -116,3 +116,39 @@ func SetPropertyCmd(unit, property, value string) *exec.Cmd {
 	return userScript([]string{"SERVICEMAN_UNIT=" + unit, "SERVICEMAN_SETTING=" + property + "=" + value},
 		`systemctl --user set-property -- "$SERVICEMAN_UNIT" "$SERVICEMAN_SETTING"`)
 }
+
+// RestartFailedCmds starts units that have failed again. Their count of
+// starts is cleared first: systemd may have given up on them.
+func RestartFailedCmds(scope config.Scope, units []string) (quick, interactive *exec.Cmd) {
+	return privCmds(scope, "systemctl restart "+strings.Join(units, " "), []string{"SERVICEMAN_UNITS=" + strings.Join(units, " ")},
+		func(ctl string) string {
+			return "set -f\n" + ctl + " reset-failed -- $SERVICEMAN_UNITS\n" + ctl + " restart -- $SERVICEMAN_UNITS"
+		})
+}
+
+// OwnDropIns are the ones of a user unit's drop-ins that are for it alone and
+// that this user made: by hand, with ServiceMan, or with systemctl
+// set-property. The others belong to packages, or to several units.
+func OwnDropIns(unit string, dropIns []string) []string {
+	var own []string
+	for _, f := range dropIns {
+		for _, dir := range []string{UserUnitDir(), filepath.Join(filepath.Dir(UserUnitDir()), "user.control")} {
+			if filepath.Dir(f) == filepath.Join(dir, unit+".d") {
+				own = append(own, f)
+			}
+		}
+	}
+	return own
+}
+
+// RemoveFilesCmd deletes files of user units, and their directories when
+// nothing else is in them, and reloads the user manager.
+func RemoveFilesCmd(files []string) *exec.Cmd {
+	c := userScript(nil, `for f; do
+  rm -f -- "$f"
+  rmdir -- "$(dirname -- "$f")" 2>/dev/null || true
+done
+systemctl --user daemon-reload`)
+	c.Args = append(append(c.Args, "sh"), files...)
+	return c
+}
