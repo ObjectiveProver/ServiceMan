@@ -58,6 +58,7 @@ serviceman                   # opens the TUI
 | See everything that has failed        | `C-x p`                                           |
 | See what runs on a timer              | `C-x t`; `r` there runs it now                    |
 | See what happened while away          | `C-x h`                                           |
+| See what uses the memory and the CPU  | `C-x r`; `m` and `c` there set limits             |
 | Look for mistakes in a unit file      | `M-x` **Check unit file**                         |
 | Give a service its secrets            | `M-x` **Set env file**                            |
 | Open the app's own config             | `M-x` **Edit app config**                         |
@@ -167,6 +168,19 @@ outages.
   doesn't answer. An outage counts after two failed checks in a row, and not in the first
   30 seconds after a start.
 - It's kept in `~/.local/state/serviceman/history.jsonl`, up to 1 MB (about 8000 events).
+
+## Resources
+
+**`C-x r`** shows how much memory and CPU each tracked service uses, live, with the most it
+used since it started and its limits. `s` sorts by memory, by CPU, or as in the services list.
+
+- `m` (or `M-x` **Set memory limit**) limits a user service's memory: `512M`, `2G`, or empty
+  for no limit. The system kills a service that goes above it, and systemd starts it again if
+  its unit says so.
+- `c` (or `M-x` **Set CPU limit**) limits its CPU use, in percent of one CPU: with `50` it gets
+  half of one, with `200` two. A service that needs more is slowed down.
+- A limit applies at once, without a restart, and stays. systemd keeps it in an override file
+  under `~/.config/systemd/user.control/`.
 
 ## The ServiceMan daemon
 

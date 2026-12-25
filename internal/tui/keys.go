@@ -92,6 +92,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.form.key(m, msg)
 	case modeTimers:
 		return m.timers.key(m, msg)
+	case modeResources:
+		return m.resources.key(m, msg)
 	case modeHistory:
 		return m.history.key(m, msg)
 	case modeProblems:

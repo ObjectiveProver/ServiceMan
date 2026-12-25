@@ -1,6 +1,7 @@
 package systemd
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"os/exec"
@@ -283,4 +284,25 @@ func parseUsage(p properties) Usage {
 	}
 	u.CPUQuota = int((perSec*100 + time.Second/2) / time.Second)
 	return u
+}
+
+// ShowServicesUsage is ShowUsage for services of both scopes, by
+// config.Service.Key. The error is the first one a scope gave.
+func ShowServicesUsage(svcs []config.Service) (map[string]Usage, error) {
+	res := map[string]Usage{}
+	var first error
+	for _, sc := range []config.Scope{config.System, config.User} {
+		var units []string
+		for _, s := range svcs {
+			if s.Scope == sc {
+				units = append(units, s.Unit)
+			}
+		}
+		usage, err := ShowUsage(sc, units)
+		first = cmp.Or(first, err)
+		for u, v := range usage {
+			res[config.Service{Unit: u, Scope: sc}.Key()] = v
+		}
+	}
+	return res, first
 }

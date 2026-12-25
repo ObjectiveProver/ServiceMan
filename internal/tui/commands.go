@@ -122,6 +122,9 @@ func init() {
 		{"Problems", "", "List every unit that has failed, tracked or not, and why", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openProblems() }},
 		{"Timers", "", "List every timer: when it runs next, how its last run went, and a key to run it now", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openTimers() }},
 		{"History", "", "List what happened to the services: starts, stops, failures, deploys and outages (the daemon records them)", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openHistory() }},
+		{"Resources", "", "Show how much memory and CPU the services use, and their limits, live", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openResources() }},
+		{"Set memory limit", "", "Set how much memory the service may use; above it, the system kills it", true, func(m *Model, s *config.Service) tea.Cmd { return m.setMemoryLimit(*s) }},
+		{"Set CPU limit", "", "Set how much of the CPU the service may use; above it, it's slowed down", true, func(m *Model, s *config.Service) tea.Cmd { return m.setCPULimit(*s) }},
 		{"Toggle watching", "w", "Turn on or off restarting the service when its binary is replaced", true, func(m *Model, s *config.Service) tea.Cmd { return m.toggleWatch(*s) }},
 		{"Edit app config", "C", "Open the app's own config file in Emacs", true, func(m *Model, s *config.Service) tea.Cmd {
 			if m.systemRefused(*s) {

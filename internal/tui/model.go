@@ -30,6 +30,7 @@ const (
 	modeProblems
 	modeTimers
 	modeHistory
+	modeResources
 )
 
 type Model struct {
@@ -74,14 +75,15 @@ type Model struct {
 	// by service key (unitInfoCmd, after each unit list).
 	unitInfo map[string]unitInfo
 
-	prompt   *prompt
-	pager    *pager
-	picker   *picker
-	bins     *binPicker
-	form     *form
-	problems *problems
-	timers   *timerList
-	history  *historyList
+	prompt    *prompt
+	pager     *pager
+	picker    *picker
+	bins      *binPicker
+	form      *form
+	problems  *problems
+	timers    *timerList
+	history   *historyList
+	resources *resources
 
 	// nextRuns is when timers next start services, for the ones in the list.
 	nextRuns map[string]nextRun
@@ -395,6 +397,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.timers != nil && msg.timersAll {
 			cmd = tea.Batch(cmd, m.setTimers(msg.timers, msg.timersErr))
 		}
+		if m.resources != nil {
+			cmd = tea.Batch(cmd, m.resources.read(m))
+		}
 		if m.history != nil {
 			cmd = tea.Batch(cmd, m.history.read())
 		}
@@ -456,6 +461,20 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.pager == msg.p { // the viewer wasn't closed meanwhile
 			msg.p.loading = false
 			msg.p.setLines(msg.lines)
+		}
+		return nil
+
+	case resourcesMsg:
+		if m.resources == msg.p {
+			m.resources.set(msg)
+		}
+		return nil
+
+	case askLimitMsg:
+		if msg.err != nil {
+			m.setErr("%v", msg.err)
+		} else if m.prompt == nil {
+			msg.ask(m, msg.usage)
 		}
 		return nil
 
@@ -524,6 +543,8 @@ func (m *Model) View() string {
 		body = m.form.view(m, m.w, bodyH)
 	case m.mode == modeTimers:
 		body = m.timers.view(m, m.w, bodyH)
+	case m.mode == modeResources:
+		body = m.resources.view(m, m.w, bodyH)
 	case m.mode == modeHistory:
 		body = m.history.view(m, m.w, bodyH)
 	case m.mode == modeProblems:

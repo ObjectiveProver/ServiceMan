@@ -109,3 +109,10 @@ systemctl --user daemon-reload`)
 printf '%s' "$SERVICEMAN_CONTENT" > "$SERVICEMAN_FILE"
 systemctl --user daemon-reload`)
 }
+
+// SetPropertyCmd changes a setting of a user service, for the running one and
+// for good. An empty value takes the setting away.
+func SetPropertyCmd(unit, property, value string) *exec.Cmd {
+	return userScript([]string{"SERVICEMAN_UNIT=" + unit, "SERVICEMAN_SETTING=" + property + "=" + value},
+		`systemctl --user set-property -- "$SERVICEMAN_UNIT" "$SERVICEMAN_SETTING"`)
+}
