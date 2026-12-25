@@ -13,6 +13,7 @@ import (
 	"serviceman/internal/config"
 	"serviceman/internal/configfile"
 	"serviceman/internal/daemon"
+	"serviceman/internal/health"
 	"serviceman/internal/systemd"
 	"serviceman/internal/watcher"
 	"serviceman/internal/whodis"
@@ -39,7 +40,7 @@ type Model struct {
 	filter         string
 
 	status      map[string]systemd.Status
-	health      map[string]healthResult
+	health      map[string]health.Result
 	watch       map[string]watcher.State
 	daemonState string
 	daemonBusy  bool // a D toggle is in flight
@@ -97,7 +98,7 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	m := &Model{cfg: cfg, status: map[string]systemd.Status{}, health: map[string]healthResult{},
+	m := &Model{cfg: cfg, status: map[string]systemd.Status{}, health: map[string]health.Result{},
 		infoCache: &whodis.Cache{}}
 	if len(cfg.Services) == 0 {
 		m.setMsg("No services tracked yet — press t to add existing ones, c to create one, ? for help")
