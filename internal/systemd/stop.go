@@ -287,7 +287,7 @@ func LastStop(scope config.Scope, unit string, st Status) (s Stop, ok, hidden bo
 		stops = append(stops, *open)
 	}
 	if len(stops) == 0 {
-		if st.ActiveState == "failed" || (st.ActiveState == "inactive" && st.RunTime > 0) {
+		if st.ActiveState == "failed" || (st.RunTime > 0 && (st.ActiveState == "inactive" || strings.HasPrefix(st.SubState, "auto-restart"))) {
 			return st.Stop(), true, hidden, nil
 		}
 		return Stop{}, false, hidden, err

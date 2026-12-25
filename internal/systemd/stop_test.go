@@ -228,3 +228,20 @@ esac
 		t.Errorf("%+v, %v", got, err)
 	}
 }
+
+// While systemd waits to start a unit again, its status still says how the
+// last run ended, for when the journal can't be read.
+func TestLastStopWaiting(t *testing.T) {
+	fakeBin(t, "journalctl", "")
+	hideJournal(t)
+	at := time.Unix(1798229141, 0)
+	st := Status{ActiveState: "activating", SubState: "auto-restart", Result: "exit-code", ExitCode: 1, ExitStatus: 4, RunStarted: at, RunTime: time.Second}
+	s, ok, hidden, err := LastStop(config.System, "app.service", st)
+	if err != nil || !ok || !hidden || s.Status != 4 || !s.At.Equal(at.Add(time.Second)) {
+		t.Errorf("%+v, ok %v, hidden %v, %v", s, ok, hidden, err)
+	}
+	st.SubState = "start"
+	if s, ok, _, _ := LastStop(config.System, "app.service", st); ok {
+		t.Errorf("a unit that's starting: %+v", s)
+	}
+}

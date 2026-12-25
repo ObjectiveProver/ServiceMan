@@ -1,7 +1,8 @@
 // Package daemon is the ServiceMan daemon. It follows the journal of
 // every tracked unit and appends to rotating files, remembering a journal
 // cursor per unit so restarts never lose or duplicate lines. It also runs the
-// watching, which restarts units whose executable was replaced.
+// watching, which restarts units whose executable was replaced, and writes
+// down what happens to the units (record.go).
 package daemon
 
 import (
@@ -26,8 +27,8 @@ func Run() error {
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 
-	d := &daemon{followers: map[string]*follower{}}
-	if w, err := watcher.New(config.WatchStatePath(), SystemdRestart); err != nil {
+	d := &daemon{followers: map[string]*follower{}, record: newRecorder(config.HistoryPath(), config.HistoryStatePath())}
+	if w, err := watcher.New(config.WatchStatePath(), d.record.recordDeploys(SystemdRestart)); err != nil {
 		log.Printf("binary watcher disabled: %v", err)
 	} else {
 		d.watch = w
@@ -44,6 +45,8 @@ func Run() error {
 		}
 	}
 	d.reload(ctx)
+	recorded := make(chan struct{})
+	go func() { d.record.run(ctx); close(recorded) }()
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for {
@@ -57,6 +60,7 @@ func Run() error {
 			log.Printf("%s: shutting down", s)
 			cancel()
 			d.stopAll()
+			<-recorded
 			return nil
 		case <-tick.C:
 			if fi, err := os.Stat(config.Path()); err == nil && !fi.ModTime().Equal(d.mtime) {
@@ -73,6 +77,7 @@ type daemon struct {
 	cfg       *config.Config
 	followers map[string]*follower
 	watch     *watcher.Watcher
+	record    *recorder
 	self      string // ServiceMan's own binary, when running as the user service
 }
 
@@ -86,6 +91,7 @@ func (d *daemon) reload(ctx context.Context) {
 		return
 	}
 	d.cfg = cfg
+	d.record.track(cfg.Services)
 	defer d.syncWatch()
 	if err := os.MkdirAll(cfg.LogDir, 0o700); err != nil {
 		log.Printf("log dir: %v", err)

@@ -200,8 +200,8 @@ func paths() error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("config:  %s\nlogs:    %s\ncursors: %s\nwatch:   %s\nbin dir: %s\ndaemon:  %s\n",
-		config.Path(), cfg.LogDir, daemon.CursorDir(), config.WatchStatePath(), cfg.BinDir, daemon.UnitPath())
+	fmt.Printf("config:  %s\nlogs:    %s\ncursors: %s\nwatch:   %s\nhistory: %s\nbin dir: %s\ndaemon:  %s\n",
+		config.Path(), cfg.LogDir, daemon.CursorDir(), config.WatchStatePath(), config.HistoryPath(), cfg.BinDir, daemon.UnitPath())
 	return nil
 }
 

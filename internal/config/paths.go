@@ -30,6 +30,11 @@ func DataDir() string { return filepath.Join(xdg("XDG_DATA_HOME", ".local/share"
 // WatchStatePath is where the daemon publishes watching results.
 func WatchStatePath() string { return filepath.Join(StateDir(), "watch.json") }
 
+// HistoryPath is where the daemon writes down what happens to the services,
+// and HistoryStatePath what it knows about them to do so.
+func HistoryPath() string      { return filepath.Join(StateDir(), "history.jsonl") }
+func HistoryStatePath() string { return filepath.Join(StateDir(), "history-state.json") }
+
 // Tilde abbreviates a path under the home directory with "~".
 func Tilde(p string) string {
 	home, err := os.UserHomeDir()

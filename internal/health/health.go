@@ -2,13 +2,22 @@
 package health
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
+	"os"
+	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"serviceman/internal/config"
 	"serviceman/internal/whodis"
 )
+
+// timeout is how long a service has to answer.
+var timeout = 4 * time.Second
 
 // Result is a service's answer.
 type Result struct {
@@ -46,7 +55,7 @@ func Check(s config.Service, binary string, cache *whodis.Cache) (r Result, ok b
 			return r, true
 		}
 	}
-	client := &http.Client{Timeout: 4 * time.Second}
+	client := &http.Client{Timeout: timeout}
 	start := time.Now()
 	resp, err := client.Get(r.URL)
 	r.Dur = time.Since(start)
@@ -78,4 +87,20 @@ func CheckAll(svcs []config.Service, binary func(config.Service) string, cache *
 	}
 	wg.Wait()
 	return res
+}
+
+// Problem says what's wrong with a service that's Down.
+func (r Result) Problem() string {
+	var ue *url.Error
+	switch {
+	case r.Err == nil:
+		return strings.TrimSpace(fmt.Sprintf("answered %d %s", r.Code, http.StatusText(r.Code)))
+	case os.IsTimeout(r.Err):
+		return "no answer in " + timeout.String()
+	case errors.Is(r.Err, syscall.ECONNREFUSED):
+		return "connection refused"
+	case errors.As(r.Err, &ue):
+		return ue.Err.Error()
+	}
+	return r.Err.Error()
 }
