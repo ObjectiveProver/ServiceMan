@@ -36,6 +36,8 @@ func init() {
 		{"Follow all journals", "", "Show the journals (logs) of all tracked services together, live; s there picks some of them", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openAllJournals() }},
 		{"Overview", "", "Show everything about the service on a page: its state, program, resources, files and dependencies", true, func(m *Model, s *config.Service) tea.Cmd { return m.openOverview(*s) }},
 		{"Status", "i", "Show the service's systemd status", true, func(m *Model, s *config.Service) tea.Cmd { return m.showStatus(*s) }},
+		{"Unit files", "", "Show the unit file and its overrides, to read (also of system services)", true, func(m *Model, s *config.Service) tea.Cmd { return m.showUnitFiles(*s) }},
+		{"Security", "", "Show how much harm the service's program could do if it were broken into, by its unit file's settings", true, func(m *Model, s *config.Service) tea.Cmd { return m.showSecurity(*s) }},
 		{"Why did it stop", "", "Say how the service's last run ended: its exit status, its last line, and what systemd did next", true, func(m *Model, s *config.Service) tea.Cmd { return m.whyStopped(*s) }},
 		{"Start or stop", "s", "Start the service, or stop it if it's running", true, func(m *Model, s *config.Service) tea.Cmd {
 			if systemd.IsRunning(m.status[s.Key()].ActiveState) {

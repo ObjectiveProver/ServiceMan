@@ -96,7 +96,7 @@ it needs it.
   `C-x U` for the unit file.
 - `?` lists all keys. `ESC` works as Meta (`ESC x` = `M-x`).
 
-## Overview
+## A service in detail
 
 **`C-x o`** shows a service on one page, and keeps it up to date: its state and how its last
 run ended, its command, user, variables (only their names) and what systemd does when it
@@ -105,6 +105,13 @@ units it depends on. It also says when the program's file was replaced after the
 started, so a restart would run the new one. `i` still shows systemd's own status.
 
 For system services, the ports and the replaced program are only known to root.
+
+- **`C-x u`** shows the unit file and its overrides, also for system services.
+- **`C-x s`** shows systemd's rating of how much harm the service's program could do if it
+  were broken into, from 0 to 10, and the settings that would lower it, the biggest first.
+  The rating is too strict with user services, since it counts what only root can do. Not
+  every setting works for them either: with some, such as `CapabilityBoundingSet=`, they
+  don't start, so try them one at a time.
 
 ## Journals
 

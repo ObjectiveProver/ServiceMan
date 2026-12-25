@@ -33,7 +33,7 @@ type overviewMsg struct {
 
 func (m *Model) openOverview(s config.Service) tea.Cmd {
 	p := newPager("Overview", s.Unit)
-	p.follow, p.loading, p.overview = false, true, &overview{svc: s}
+	p.follow, p.loading, p.plain, p.overview = false, true, true, &overview{svc: s}
 	m.pager, m.mode = p, modePager
 	return p.overview.read(p)
 }

@@ -36,6 +36,7 @@ type pager struct {
 
 	journal  *journal  // what a journal viewer shows
 	note     string    // shown when there are no lines
+	plain    bool      // the text isn't a log: words such as "error" get no color
 	overview *overview // what the Overview shows
 
 	// live stream
@@ -63,7 +64,7 @@ func newPager(title, subject string) *pager {
 	return &pager{title: title, subject: subject, follow: true, wrap: true}
 }
 
-// staticLoadedMsg is the output of a showStatic command.
+// staticLoadedMsg is the text of a showStatic or showLines viewer.
 type staticLoadedMsg struct {
 	p     *pager
 	lines []string
@@ -73,14 +74,21 @@ type staticLoadedMsg struct {
 // The viewer opens right away; the command runs off the UI goroutine
 // (systemctl status reads the journal, which can take a while).
 func (m *Model) showStatic(title, subject string, cmd *exec.Cmd) tea.Cmd {
+	load := m.showLines(title, subject, func() []string {
+		out, _ := cmd.CombinedOutput()
+		return strings.Split(strings.TrimRight(string(out), "\n"), "\n")
+	})
+	m.pager.plain = false
+	return load
+}
+
+// showLines is showStatic for lines that load makes, and that aren't a log.
+func (m *Model) showLines(title, subject string, load func() []string) tea.Cmd {
 	p := newPager(title, subject)
 	p.follow = false
-	p.loading = true
+	p.loading, p.plain = true, true
 	m.pager, m.mode = p, modePager
-	return func() tea.Msg {
-		out, _ := cmd.CombinedOutput()
-		return staticLoadedMsg{p, strings.Split(strings.TrimRight(string(out), "\n"), "\n")}
-	}
+	return func() tea.Msg { return staticLoadedMsg{p, load()} }
 }
 
 // showStatus shows systemctl status for a unit.
@@ -493,10 +501,11 @@ func (p *pager) style(s string) string {
 		return s
 	}
 	base := lipglossNone
-	switch systemd.TextLevel(s) {
-	case systemd.LevelError:
+	switch level := systemd.TextLevel(s); {
+	case p.plain:
+	case level == systemd.LevelError:
 		base = sRed.Render
-	case systemd.LevelWarning:
+	case level == systemd.LevelWarning:
 		base = sYellow.Render
 	}
 	if p.search == "" {
