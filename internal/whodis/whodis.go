@@ -1,6 +1,6 @@
 // Package whodis asks servers about themselves: `<binary> whodis` prints one
 // JSON object with what a systemd unit and a health check need. It follows
-// the "Rules for consumers" of the whodis contract, version 1.0
+// the "Rules for consumers" of the whodis contract, version 1.1
 // (https://github.com/ObjectiveProver/whodis, CONTRACT.md).
 package whodis
 
