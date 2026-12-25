@@ -83,22 +83,13 @@ func (m *Model) openPalette() tea.Cmd {
 		if c.name == "Run command" {
 			continue
 		}
-		var ks []string
-		for _, k := range strings.Fields(c.keys) {
-			ks = append(ks, emacsKey(k))
-		}
-		cd := candidate{name: c.name, keys: strings.Join(ks, ", "), desc: c.desc}
+		cd := candidate{name: c.name, keys: strings.Join(c.allKeyNames(), ", "), desc: c.desc}
 		p.candidates = append(p.candidates, cd)
 		p.nameW = max(p.nameW, ansi.StringWidth(cd.cell(false)))
 	}
 	p.refilter()
 	p.onSubmit = func(m *Model, name string) tea.Cmd {
-		for _, c := range commands {
-			if c.name == name {
-				return runCommand(m, c)
-			}
-		}
-		return nil
+		return runCommand(m, *commandNamed(name))
 	}
 	m.prompt = p
 	return nil

@@ -18,7 +18,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	// ESC is a Meta prefix, as in Emacs: ESC x == M-x. ESC ESC (or a fast
 	// double tap, which arrives as M-ESC) falls through as a plain ESC, which
 	// cancels like C-g.
-	if k == "alt+esc" {
+	escTwice := k == "alt+esc"
+	if escTwice {
 		msg.Alt, k = false, "esc"
 		if m.prefix == "esc" {
 			m.prefix, m.msg = "", ""
@@ -41,19 +42,31 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 
 	if m.prefix != "" {
 		p := m.prefix
-		m.prefix = ""
+		m.prefix, m.msg = "", ""
 		combo := p + " " + k
 		if combo == "ctrl+x ctrl+c" {
 			return m.quit()
 		}
-		if k == "ctrl+g" {
+		if k == "ctrl+g" || (k == "esc" && (escTwice || strings.HasSuffix(p, " esc"))) {
 			m.setMsg("Quit")
+			return nil
+		}
+		if k == "esc" { // cancels when it's pressed again
+			m.prefix = combo
+			m.setMsg("%s-", emacsKey(combo))
 			return nil
 		}
 		if m.mode == modeForm && m.prompt == nil {
 			if cmd, ok := m.form.prefixKey(m, combo); ok {
 				return cmd
 			}
+		}
+		if c := screenCommand(k); c != nil && p == "ctrl+x" {
+			if m.screensAvailable() {
+				return m.openScreen(*c)
+			}
+			m.setErr("%s is undefined here (it works in the services list)", emacsKey(combo))
+			return nil
 		}
 		m.setErr("%s is undefined", emacsKey(combo))
 		return nil

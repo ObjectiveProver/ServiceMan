@@ -33,7 +33,7 @@ func (m *Model) keyHints() string {
 	switch m.mode {
 	case modePager:
 		// Follow and Wrap show their keys in the top bar.
-		keys = []string{"Back", "RET/q", "Search", "C-s", "Top/Bottom", "M-↑/M-↓"}
+		keys = []string{"Back", "RET/q", "Search", "C-s", "Top/Bottom", "M-↑/M-↓", "Screens", "C-x"}
 		if m.pager.filterFn != nil {
 			keys[2] = "Filter"
 		}
@@ -47,7 +47,7 @@ func (m *Model) keyHints() string {
 			keys[2], keys[4] = "Save", "Emacs & save"
 		}
 	default:
-		keys = []string{"Help", "?", "Quit", "q", "Commands", "M-x", "Start/Stop", "s"}
+		keys = []string{"Help", "?", "Quit", "q", "Commands", "M-x", "Screens", "C-x", "Start/Stop", "s"}
 		// System services are only tracked: e refuses them.
 		if s := m.selected(); s != nil && s.Scope == config.User {
 			keys = append(keys, "Edit", "e")

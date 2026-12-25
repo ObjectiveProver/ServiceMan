@@ -441,6 +441,8 @@ func (m *Model) View() string {
 	switch {
 	case m.paletteOpen():
 		body = m.paletteView(m.w, bodyH)
+	case m.screensOpen():
+		body = m.screensView(m.w, bodyH)
 	case m.mode == modePager:
 		body = m.pager.view(m.w, bodyH)
 	case m.mode == modePicker:

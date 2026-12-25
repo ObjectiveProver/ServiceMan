@@ -78,10 +78,15 @@ it needs it.
 | `w`              | Watching on / off                      |
 | `D`              | ServiceMan daemon on / off             |
 | `C-c C-c`        | Save (in the New / Edit Service form)  |
+| `C-x`            | Menu of screens                        |
 | `q`              | Quit                                   |
 
-**Every other command is in `M-x`**: type to find it by name. `?` lists all keys.
-`ESC` works as Meta (`ESC x` = `M-x`).
+- **`M-x` runs any command**: type to find it by name.
+- **`C-x` opens a screen** with one more letter, from the services list or from another
+  screen such as the journal. Its menu lists the letters. Small letters are ServiceMan's own
+  screens, such as `C-x l` for the journal; capital letters open a file in Emacs, such as
+  `C-x U` for the unit file.
+- `?` lists all keys. `ESC` works as Meta (`ESC x` = `M-x`).
 
 ## The ServiceMan daemon
 

@@ -44,21 +44,18 @@ func (m *Model) showHelp() tea.Cmd {
 	add("M-↑ / M-↓", "First / last")
 	add("C-g / ESC ESC", "Cancel, or clear the filter")
 	add("ESC key", "Works like Meta (ESC x is the same as M-x)")
-	add("C-x C-c", "Quit")
+	add("C-x", "Show the menu of screens; a letter opens one (a capital letter opens a file in Emacs)")
 	section("Commands")
 	nameW := 0
 	for _, c := range commands {
-		if c.keys != "" {
+		if len(c.allKeyNames()) > 0 {
 			nameW = max(nameW, ansi.StringWidth(c.name))
 		}
 	}
 	for _, c := range commands {
-		if c.keys == "" {
+		ks := c.allKeyNames()
+		if len(ks) == 0 {
 			continue
-		}
-		var ks []string
-		for _, k := range strings.Fields(c.keys) {
-			ks = append(ks, emacsKey(k))
 		}
 		// The command's description wraps under itself, not under its name.
 		rowHang(gutter+sKey.Render(pad(strings.Join(ks, " / "), helpKeyW))+colGap+

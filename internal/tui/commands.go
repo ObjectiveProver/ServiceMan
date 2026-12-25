@@ -12,7 +12,8 @@ import (
 	"serviceman/internal/whodis"
 )
 
-// command is a named action, reachable by key and by M-x.
+// command is a named action, reachable by key, by M-x and, if it opens a
+// screen, by C-x (screenGroups).
 type command struct {
 	name    string
 	keys    string // space-separated bubbletea key names
@@ -161,7 +162,7 @@ func init() {
 		{"Toggle daemon", "D", "Turn the ServiceMan daemon (logging and watching) on or off; press twice to restart it", false, func(m *Model, _ *config.Service) tea.Cmd { return m.toggleDaemon() }},
 		{"Run command", "alt+x", "Run a command by name", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openPalette() }},
 		{"Help", "? ctrl+h", "Show the keybindings", false, func(m *Model, _ *config.Service) tea.Cmd { return m.showHelp() }},
-		{"Quit", "q", "Quit ServiceMan (also C-x C-c)", false, func(m *Model, _ *config.Service) tea.Cmd { return m.quit() }},
+		{"Quit", "q", "Quit ServiceMan", false, func(m *Model, _ *config.Service) tea.Cmd { return m.quit() }},
 	}
 }
 
