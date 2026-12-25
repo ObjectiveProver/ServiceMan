@@ -153,7 +153,7 @@ func clock(t, now time.Time) string {
 
 // ------------------------------------------------------------------ failed state, unit file
 
-// resetFailed answers M-x "Reset failed".
+// resetFailed answers M-x "Reset failed", and d in Problems.
 func (m *Model) resetFailed(svc config.Service) tea.Cmd {
 	q, i := systemd.ActionCmds(svc.Scope, "reset-failed", svc.Unit)
 	return m.runSystemctl(q, i, "reset-failed "+svc.Unit)

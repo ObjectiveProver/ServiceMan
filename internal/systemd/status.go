@@ -1,6 +1,7 @@
 package systemd
 
 import (
+	"cmp"
 	"context"
 	"os/exec"
 	"sort"
@@ -306,6 +307,54 @@ func ListAll(scope config.Scope) ([]UnitEntry, error) {
 	}
 	sort.Slice(res, func(i, j int) bool { return strings.ToLower(res[i].Unit) < strings.ToLower(res[j].Unit) })
 	return res, nil
+}
+
+// Failed is a unit that has failed, of any type.
+type Failed struct {
+	Scope config.Scope
+	Status
+}
+
+// ListFailed lists the failed units of both scopes, the latest first. The
+// error is the first one a scope gave.
+func ListFailed() ([]Failed, error) {
+	type result struct {
+		units []Failed
+		err   error
+	}
+	list := func(sc config.Scope) (r result) {
+		ctx, cancel := context.WithTimeout(context.Background(), ShowTimeout)
+		defer cancel()
+		out, err := run(exec.CommandContext(ctx, "systemctl", append(scopeArgs(sc), "list-units", "--state=failed", "--no-legend", "--plain", "--no-pager")...))
+		if err != nil {
+			return result{err: err}
+		}
+		var names []string
+		for _, line := range strings.Split(out, "\n") {
+			if f := strings.Fields(line); len(f) > 0 {
+				names = append(names, f[0])
+			}
+		}
+		sts, err := Show(sc, names)
+		for _, n := range names {
+			if st := sts[n]; st.ActiveState == "failed" { // not reset or restarted meanwhile
+				r.units = append(r.units, Failed{sc, st})
+			}
+		}
+		r.err = err
+		return r
+	}
+	user := make(chan result, 1)
+	go func() { user <- list(config.User) }()
+	sys, usr := list(config.System), <-user
+	all := append(sys.units, usr.units...)
+	sort.SliceStable(all, func(i, j int) bool {
+		if !all[i].Changed.Equal(all[j].Changed) {
+			return all[i].Changed.After(all[j].Changed)
+		}
+		return all[i].Unit < all[j].Unit
+	})
+	return all, cmp.Or(sys.err, usr.err)
 }
 
 // Verify checks a unit's files, drop-ins included, without loading them, and

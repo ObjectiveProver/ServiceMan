@@ -246,6 +246,15 @@ func unitMatch(scope config.Scope, unit string) []string {
 	return []string{"_SYSTEMD_UNIT=" + unit}
 }
 
+// Tail is the unit's last n journal lines, its own and systemd's.
+func Tail(scope config.Scope, unit string, n int) ([]LogLine, error) {
+	flag := "--unit=" + unit
+	if scope == config.User {
+		flag = "--user-unit=" + unit
+	}
+	return journal("-n", strconv.Itoa(n), flag)
+}
+
 // journalTime is t as journalctl's --since and --until take it.
 func journalTime(t time.Time) string {
 	return fmt.Sprintf("@%d.%06d", t.Unix(), t.Nanosecond()/1000)

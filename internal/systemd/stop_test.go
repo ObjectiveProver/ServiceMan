@@ -211,3 +211,17 @@ exit 1
 		t.Errorf("ran %q", args)
 	}
 }
+
+func TestListFailed(t *testing.T) {
+	fakeBin(t, "systemctl", `case "$*" in
+"--user list-units"*) echo "old.service loaded failed failed Old"; echo "gone.service loaded failed failed Gone" ;;
+"list-units"*) echo "disk.mount loaded failed failed Disk" ;;
+"--user show"*) printf 'ActiveState=failed\nResult=exit-code\nStateChangeTimestamp=@100\n\nActiveState=inactive\n' ;;
+"show"*) printf 'ActiveState=failed\nResult=exit-code\nStateChangeTimestamp=@200\n' ;;
+esac
+`)
+	got, err := ListFailed()
+	if err != nil || len(got) != 2 || got[0].Unit != "disk.mount" || got[0].Scope != config.System || got[1].Unit != "old.service" || got[1].Scope != config.User {
+		t.Errorf("%+v, %v", got, err)
+	}
+}

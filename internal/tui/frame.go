@@ -31,9 +31,17 @@ func (m *Model) keyHints() string {
 	switch m.mode {
 	case modePager:
 		// Follow and Wrap show their keys in the top bar.
-		keys = []string{"Back", "RET/q", "Search", "C-s", "Top/Bottom", "M-↑/M-↓", "Screens", "C-x"}
+		keys = []string{"Back", "RET/q", "Search", "C-s", "Top/Bottom", "M-↑/M-↓"}
+		if m.screensAvailable() {
+			keys = append(keys, "Screens", "C-x")
+		}
 		if m.pager.filterFn != nil {
 			keys[2] = "Filter"
+		}
+	case modeProblems:
+		keys = []string{"Back", "q", "Journal", "RET", "Status", "i", "Restart", "r", "Reset failed", "d", "Move", "C-n/C-p"}
+		if len(m.failed) == 0 {
+			keys = keys[:2]
 		}
 	case modePicker:
 		keys = []string{"Back", "C-g", "Type to filter", "", "Track/Untrack", "RET", "Move", "C-n/C-p"}

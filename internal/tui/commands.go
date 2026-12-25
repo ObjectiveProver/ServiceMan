@@ -33,9 +33,7 @@ func init() {
 	}
 	commands = []command{
 		{"Follow journal", "enter", "Show the service's journal live", true, func(m *Model, s *config.Service) tea.Cmd { return m.startLogStream(*s) }},
-		{"Status", "i", "Show the service's systemd status", true, func(m *Model, s *config.Service) tea.Cmd {
-			return m.showStatic("Status", s.Unit, systemd.Systemctl(s.Scope, "status", "--no-pager", "-l", "-n", "30", "--", s.Unit))
-		}},
+		{"Status", "i", "Show the service's systemd status", true, func(m *Model, s *config.Service) tea.Cmd { return m.showStatus(*s) }},
 		{"Why did it stop", "", "Say how the service's last run ended: its exit status, its last line, and what systemd did next", true, func(m *Model, s *config.Service) tea.Cmd { return m.whyStopped(*s) }},
 		{"Start or stop", "s", "Start the service, or stop it if it's running", true, func(m *Model, s *config.Service) tea.Cmd {
 			if systemd.IsRunning(m.status[s.Key()].ActiveState) {
@@ -119,6 +117,7 @@ func init() {
 			return nil
 		}},
 		{"Track services", "t", "Pick existing systemd services to add to the list", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openPicker() }},
+		{"Problems", "", "List every unit that has failed, tracked or not, and why", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openProblems() }},
 		{"Toggle watching", "w", "Turn on or off restarting the service when its binary is replaced", true, func(m *Model, s *config.Service) tea.Cmd { return m.toggleWatch(*s) }},
 		{"Edit app config", "C", "Open the app's own config file in Emacs", true, func(m *Model, s *config.Service) tea.Cmd {
 			if m.systemRefused(*s) {

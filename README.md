@@ -53,6 +53,7 @@ serviceman                   # opens the TUI
 | Restart it on every deploy            | `w` (watching on)                                 |
 | Check that a web service is up        | `M-x` **Set URL**; the HEALTH column shows it     |
 | Find out why a service stopped        | `M-x` **Why did it stop**                         |
+| See everything that has failed        | `C-x p`                                           |
 | Look for mistakes in a unit file      | `M-x` **Check unit file**                         |
 | Give a service its secrets            | `M-x` **Set env file**                            |
 | Open the app's own config             | `M-x` **Edit app config**                         |
@@ -92,6 +93,11 @@ it needs it.
 
 ## When something fails
 
+- **The top bar says how many units have failed**, such as `2 failed (C-x p)`, and nothing
+  when none has. It counts every unit of the user's and the system's systemd, also timers,
+  mounts and services that aren't tracked.
+- **Problems (`C-x p`)** lists them, with the reason and the end of the journal for the
+  selected one. `r` restarts a unit, `d` clears its failed state and takes it off the list.
 - **`M-x` Why did it stop** says how the selected service's last run ended, also when it's
   running again:
 

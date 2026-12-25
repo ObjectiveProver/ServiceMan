@@ -90,6 +90,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.bins.key(m, msg)
 	case modeForm:
 		return m.form.key(m, msg)
+	case modeProblems:
+		return m.problems.key(m, msg)
 	default:
 		return m.listKey(msg)
 	}

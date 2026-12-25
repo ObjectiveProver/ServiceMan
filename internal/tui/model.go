@@ -26,6 +26,7 @@ const (
 	modePicker
 	modeForm
 	modeBinPicker
+	modeProblems
 )
 
 type Model struct {
@@ -43,6 +44,9 @@ type Model struct {
 	daemonBusy  bool // a D toggle is in flight
 	daemonOld   bool // still installed as serviceman-logger.service
 	statusErr   string
+	failed      []systemd.Failed // every failed unit of both scopes, tracked or not
+	failedErr   error
+	failedKnown bool // failed has been read at least once
 	// refreshSeq numbers status refreshes; statusSeq is the newest one shown.
 	// They differ while a refresh is running, and an older refresh that
 	// finishes late is dropped.
@@ -67,11 +71,12 @@ type Model struct {
 	// by service key (unitInfoCmd, after each unit list).
 	unitInfo map[string]unitInfo
 
-	prompt *prompt
-	pager  *pager
-	picker *picker
-	bins   *binPicker
-	form   *form
+	prompt   *prompt
+	pager    *pager
+	picker   *picker
+	bins     *binPicker
+	form     *form
+	problems *problems
 
 	// infoCache holds binaries' answers to whodis, so the pickers,
 	// redrawn every few seconds, run each binary once (nil: no caching).
@@ -105,6 +110,9 @@ type statusMsg struct {
 	daemon string
 	legacy bool // the ServiceMan daemon still runs as serviceman-logger.service
 	err    error
+
+	failed    []systemd.Failed
+	failedErr error
 }
 type actionDoneMsg struct {
 	desc  string
@@ -136,9 +144,16 @@ func (m *Model) refreshCmd() tea.Cmd {
 	seq := m.refreshSeq
 	svcs := append([]config.Service(nil), m.cfg.Services...)
 	return func() tea.Msg {
-		res, lg, legacy, err := fetchStatus(svcs)
-		ws, _ := watcher.LoadStates(config.WatchStatePath())
-		return statusMsg{seq, res, ws, lg, legacy, err}
+		msg := statusMsg{seq: seq}
+		done := make(chan struct{})
+		go func() {
+			msg.failed, msg.failedErr = systemd.ListFailed()
+			close(done)
+		}()
+		msg.status, msg.daemon, msg.legacy, msg.err = fetchStatus(svcs)
+		msg.watch, _ = watcher.LoadStates(config.WatchStatePath())
+		<-done
+		return msg
 	}
 }
 
@@ -354,8 +369,15 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if msg.err != nil {
 			m.statusErr = msg.err.Error()
 		}
+		cmd := m.setFailed(msg.failed, msg.failedErr)
 		if m.bins != nil {
-			return m.bins.reloadCmd(m) // pick up newly deployed binaries and service changes
+			return tea.Batch(cmd, m.bins.reloadCmd(m)) // pick up newly deployed binaries and service changes
+		}
+		return cmd
+
+	case problemInfoMsg:
+		if m.problems != nil {
+			m.problems.info[msg.key] = msg.info
 		}
 		return nil
 
@@ -457,6 +479,8 @@ func (m *Model) View() string {
 		body = m.bins.view(m, m.w, bodyH)
 	case m.mode == modeForm:
 		body = m.form.view(m, m.w, bodyH)
+	case m.mode == modeProblems:
+		body = m.problems.view(m, m.w, bodyH)
 	default:
 		body = m.listView(m.w, bodyH)
 	}

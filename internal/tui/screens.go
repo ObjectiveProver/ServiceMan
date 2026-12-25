@@ -27,7 +27,7 @@ var screenGroups = []screenGroup{
 	{"", true, []screenKey{{"l", "Follow journal"}, {"i", "Status"}, {"e", "Edit service"}}},
 	{": files in Emacs", true, []screenKey{{"L", "View log file"}, {"U", "Edit unit file"}, {"O", "Edit override"},
 		{"C", "Edit app config"}, {"E", "Edit env file"}}},
-	{"ServiceMan", false, []screenKey{{"c", "New service"}, {"a", "Track services"}, {"?", "Help"}, {"ctrl+c", "Quit"}}},
+	{"ServiceMan", false, []screenKey{{"p", "Problems"}, {"c", "New service"}, {"a", "Track services"}, {"?", "Help"}, {"ctrl+c", "Quit"}}},
 }
 
 // commandNamed is the command called name, or nil.
@@ -75,10 +75,10 @@ func (c command) allKeyNames() []string {
 }
 
 // screensAvailable reports whether C-x opens screens here: in the services
-// list and the viewers. A form would lose what was typed, and the pickers
-// don't show which service is selected in the list.
+// list and the viewers opened from it. A form would lose what was typed, and
+// the other screens don't show which service is selected in the list.
 func (m *Model) screensAvailable() bool {
-	return m.prompt == nil && (m.mode == modeList || m.mode == modePager)
+	return m.prompt == nil && (m.mode == modeList || (m.mode == modePager && m.pager.back == modeList))
 }
 
 // screensOpen reports whether the C-x menu is showing.

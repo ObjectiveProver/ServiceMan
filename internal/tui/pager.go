@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"serviceman/internal/config"
+	"serviceman/internal/systemd"
 )
 
 const maxPagerLines = 20000
@@ -33,6 +34,7 @@ type pager struct {
 	wrap      bool
 	search    string
 	w, h      int
+	back      mode // the screen it was opened from
 
 	// filterable text (the Keybindings page): C-s filters instead of searching.
 	filterFn func(q string) ([]string, []int) // the lines that match q, and their hangs
@@ -94,6 +96,11 @@ func (m *Model) showStatic(title, subject string, cmd *exec.Cmd) tea.Cmd {
 		out, _ := cmd.CombinedOutput()
 		return staticLoadedMsg{p, strings.Split(strings.TrimRight(string(out), "\n"), "\n")}
 	}
+}
+
+// showStatus shows systemctl status for a unit.
+func (m *Model) showStatus(s config.Service) tea.Cmd {
+	return m.showStatic("Status", s.Unit, systemd.Systemctl(s.Scope, "status", "--no-pager", "-l", "-n", "30", "--", s.Unit))
 }
 
 func (p *pager) setLines(l []string) {
@@ -279,7 +286,7 @@ func (p *pager) key(m *Model, msg tea.KeyMsg) tea.Cmd {
 	switch k {
 	case "q", "ctrl+g", "esc", "enter": // RET opened the journal, so RET also goes back
 		p.stop()
-		m.pager, m.mode = nil, modeList
+		m.pager, m.mode = nil, p.back
 		return m.refreshCmd()
 	case "ctrl+n", "down", "n":
 		p.scroll(1)
