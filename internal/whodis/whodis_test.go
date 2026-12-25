@@ -145,6 +145,7 @@ func TestCache(t *testing.T) {
 [ "$1" = whodis ] && echo '{"whodis": 1, "config_path": "`+cfg+`", "port_file": "`+port+`"}'
 `)
 	runs := func() int { b, _ := os.ReadFile(count); return strings.Count(string(b), "x") }
+	settle := func() { time.Sleep(2 * clockSlack) } // a file just written makes the next answer provisional
 	var c Cache
 	if _, ok := c.Peek(bin); ok {
 		t.Error("Peek knows a binary never asked")
@@ -162,6 +163,7 @@ func TestCache(t *testing.T) {
 	if _, ok := c.Peek(bin); ok {
 		t.Error("Peek still holds after the port file appeared")
 	}
+	settle()
 	c.Query(bin)
 	c.Query(bin)
 	if runs() != 2 {
@@ -169,6 +171,7 @@ func TestCache(t *testing.T) {
 	}
 	// The config was replaced (data_dir may have changed).
 	os.WriteFile(cfg, []byte("{}"), 0o644)
+	settle()
 	c.Query(bin)
 	if runs() != 3 {
 		t.Errorf("%d runs, want 3", runs())
@@ -190,6 +193,51 @@ func TestCache(t *testing.T) {
 	var nilCache *Cache
 	if _, err := nilCache.Query(bin); err != nil {
 		t.Errorf("nil cache: %v", err)
+	}
+}
+
+// A port written while the server is being asked, after it read the missing port file, isn't missed: the
+// answer already has the port file's new time, but is older than the file.
+func TestCachePortPickedWhileAsking(t *testing.T) {
+	port := filepath.Join(t.TempDir(), "port")
+	bin := script(t, `# whodis
+p='"pending"'; [ -s `+port+` ] && p=$(cat `+port+`)
+echo "{\"whodis\": 1, \"port\": $p, \"port_file\": \"`+port+`\"}"
+[ -s `+port+` ] || echo 10000 > `+port+`
+`)
+	var c Cache
+	if i, err := c.Query(bin); err != nil || i.Port != 0 {
+		t.Fatalf("first answer = %+v, %v; want a pending port", i, err)
+	}
+	if i, ok := c.Peek(bin); !ok || i == nil {
+		t.Error("Peek doesn't know the provisional answer")
+	}
+	if i, err := c.Query(bin); err != nil || i.Port != 10000 {
+		t.Errorf("second answer = %+v, %v; want port 10000", i, err)
+	}
+}
+
+// A server that can't answer because of its config file is asked again after a while: without an answer,
+// there's no file to watch.
+func TestCacheRetriesUnusable(t *testing.T) {
+	defer func(d time.Duration) { retryAfter = d }(retryAfter)
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	bin := script(t, `# whodis
+[ -s `+cfg+` ] || exit 1
+echo '{"whodis": 1, "port": 10000, "config_path": "`+cfg+`"}'
+`)
+	var c Cache
+	retryAfter = time.Hour
+	if _, err := c.Query(bin); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("err = %v, want ErrUnsupported", err)
+	}
+	os.WriteFile(cfg, []byte("{}"), 0o644) // repaired
+	if _, err := c.Query(bin); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("asked again before retryAfter: %v", err)
+	}
+	retryAfter = 0
+	if i, err := c.Query(bin); err != nil || i.Port != 10000 {
+		t.Errorf("after the repair = %+v, %v; want port 10000", i, err)
 	}
 }
 

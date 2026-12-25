@@ -132,7 +132,8 @@ ServiceMan fills in sensible defaults for apps that follow these:
   Only binaries that contain the name `whodis` are asked (in Track Services,
   only user units outside the distribution's directories), so other programs are
   never run with an argument they don't know. Each binary is asked once, and again
-  when it, its config file or its port file changes.
+  when it, its config file or its port file changes. One that gave no usable answer, such as
+  a server whose config file can't be read, is asked again after 30 seconds.
 
 <img width="1088" height="849" alt="image" src="https://github.com/user-attachments/assets/51d850a0-29af-466a-b29d-e48bf4183a3f" />
 

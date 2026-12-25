@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"serviceman/internal/config"
@@ -201,11 +202,19 @@ func Supports(bin string) bool {
 // Cache remembers binaries' answers, so lists drawn again and again run each binary once. An answer holds
 // while the binary is unchanged (size and modification time) and while the server's config file and port
 // file are: the port a server picks on its first start is written to the port file. A binary that didn't
-// answer in time is asked again. The zero value is ready to use; a nil Cache doesn't cache.
+// answer in time is asked again, and one without a usable answer after retryAfter. The zero value is ready to
+// use; a nil Cache doesn't cache.
 type Cache struct {
 	mu sync.Mutex
 	m  map[string]cached // by the binary's path, symlinks resolved
 }
+
+// retryAfter is how long "no usable answer" is remembered. A server whose config file can't be read gives none
+// either, and doesn't say which file to watch for the repair.
+var retryAfter = 30 * time.Second
+
+// clockSlack covers file times being taken from a coarser clock than time.Now.
+const clockSlack = 50 * time.Millisecond
 
 // cached is one remembered answer and what it depends on.
 type cached struct {
@@ -213,6 +222,10 @@ type cached struct {
 	files     [2]int64 // the config and port files' mtimes (ns; 0 for a missing one)
 	info      *Info
 	err       error
+	asked     time.Time
+	// again: a file changed while the binary was asked, so the answer may be older than the file, e.g. than
+	// a port just picked. Peek gives it, the next Query asks again.
+	again bool
 }
 
 // Query is the package's Query with the answer remembered.
@@ -224,16 +237,18 @@ func (c *Cache) Query(bin string) (*Info, error) {
 	if err != nil {
 		return nil, ErrUnsupported
 	}
-	if e, ok := c.lookup(path, fi); ok {
+	if e, ok := c.lookup(path, fi); ok && !e.again {
 		return e.info, e.err
 	}
+	asked := time.Now()
 	info, err := Query(bin)
 	if err != nil && !errors.Is(err, ErrUnsupported) {
 		return nil, err // no answer in time: ask again next time
 	}
-	e := cached{size: fi.Size(), mod: fi.ModTime().UnixNano(), info: info, err: err}
+	e := cached{size: fi.Size(), mod: fi.ModTime().UnixNano(), info: info, err: err, asked: asked}
 	if info != nil {
 		e.files = filesMod(info)
+		e.again = filesChangedSince(info, asked.Add(-clockSlack))
 	}
 	c.mu.Lock()
 	if c.m == nil {
@@ -263,7 +278,8 @@ func (c *Cache) lookup(path string, fi os.FileInfo) (cached, bool) {
 	e, ok := c.m[path]
 	c.mu.Unlock()
 	if !ok || e.size != fi.Size() || e.mod != fi.ModTime().UnixNano() ||
-		(e.info != nil && e.files != filesMod(e.info)) {
+		(e.info != nil && e.files != filesMod(e.info)) ||
+		(e.info == nil && time.Since(e.asked) >= retryAfter) {
 		return cached{}, false
 	}
 	return e, true
@@ -294,4 +310,21 @@ func filesMod(i *Info) (mod [2]int64) {
 		}
 	}
 	return mod
+}
+
+// filesChangedSince tells whether a server's config or port file was written, or moved into place, after t.
+func filesChangedSince(i *Info, t time.Time) bool {
+	for _, p := range []string{i.ConfigPath, i.PortFile} {
+		if p == "" {
+			continue
+		}
+		fi, err := os.Stat(config.ExpandTilde(p))
+		if err != nil {
+			continue
+		}
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok && time.Unix(st.Ctim.Unix()).After(t) || fi.ModTime().After(t) {
+			return true
+		}
+	}
+	return false
 }
