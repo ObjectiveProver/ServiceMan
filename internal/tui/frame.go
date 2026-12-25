@@ -32,6 +32,9 @@ func (m *Model) keyHints() string {
 	case modePager:
 		// Follow and Wrap show their keys in the top bar.
 		keys = []string{"Back", "RET/q", "Search", "C-s", "Top/Bottom", "M-↑/M-↓"}
+		if m.pager.journal != nil {
+			keys = append(keys[:4], "Level", "l", "Time", "t", "Boot", "b", "Services", "s", "Top/Bottom", "M-↑/M-↓")
+		}
 		if m.screensAvailable() {
 			keys = append(keys, "Screens", "C-x")
 		}

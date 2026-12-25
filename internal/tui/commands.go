@@ -33,6 +33,7 @@ func init() {
 	}
 	commands = []command{
 		{"Follow journal", "enter", "Show the service's journal live", true, func(m *Model, s *config.Service) tea.Cmd { return m.startLogStream(*s) }},
+		{"Follow all journals", "", "Show the journals (logs) of all tracked services together, live; s there picks some of them", false, func(m *Model, _ *config.Service) tea.Cmd { return m.openAllJournals() }},
 		{"Status", "i", "Show the service's systemd status", true, func(m *Model, s *config.Service) tea.Cmd { return m.showStatus(*s) }},
 		{"Why did it stop", "", "Say how the service's last run ended: its exit status, its last line, and what systemd did next", true, func(m *Model, s *config.Service) tea.Cmd { return m.whyStopped(*s) }},
 		{"Start or stop", "s", "Start the service, or stop it if it's running", true, func(m *Model, s *config.Service) tea.Cmd {

@@ -37,7 +37,7 @@ func TestPaletteFullScreen(t *testing.T) {
 	// Readable names with their keys beside them; the command column is wide
 	// enough for every name, so only descriptions get cut off.
 	view := strings.Join(lines, "\n")
-	for _, want := range []string{"Follow journal (RET, C-x l)", "Reload unit files ", "Untrack (C-k, d)"} {
+	for _, want := range []string{"Follow journal (RET)", "Follow all journals (C-x l)", "Reload unit files ", "Untrack (C-k, d)"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view lacks %q", want)
 		}

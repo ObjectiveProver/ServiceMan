@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"regexp"
 	"strings"
 	"sync"
 
@@ -16,12 +15,7 @@ import (
 	"serviceman/internal/systemd"
 )
 
-const maxPagerLines = 20000
-
-var (
-	reErr  = regexp.MustCompile(`(?i)\b(error|err|fail(ed|ure)?|fatal|panic|crit(ical)?|emerg|alert|exception|traceback)\b`)
-	reWarn = regexp.MustCompile(`(?i)\b(warn(ing)?|deprecated)\b`)
-)
+const maxPagerLines = systemd.MaxLogLines
 
 type pager struct {
 	title     string // the view's name in the top bar, e.g. Journal
@@ -39,6 +33,9 @@ type pager struct {
 	// filterable text (the Keybindings page): C-s filters instead of searching.
 	filterFn func(q string) ([]string, []int) // the lines that match q, and their hangs
 	filter   string
+
+	journal *journal // what a journal viewer shows
+	note    string   // shown when there are no lines
 
 	// live stream
 	session int
@@ -63,19 +60,6 @@ type logEndMsg struct {
 
 func newPager(title, subject string) *pager {
 	return &pager{title: title, subject: subject, follow: true, wrap: true}
-}
-
-// startLogStream opens a live journal follow for a service in the pager.
-func (m *Model) startLogStream(s config.Service) tea.Cmd {
-	args := []string{"-n", "1000", "-f", "-o", "short-iso", "--no-pager"}
-	if s.Scope == config.User {
-		args = append(args, "--user-unit", s.Unit)
-	} else {
-		args = append(args, "-u", s.Unit)
-	}
-	p := newPager("Journal", s.Unit)
-	m.pager, m.mode = p, modePager
-	return p.stream(exec.Command("journalctl", args...))
 }
 
 // staticLoadedMsg is the output of a showStatic command.
@@ -110,8 +94,9 @@ func (p *pager) setLines(l []string) {
 	}
 }
 
-// stream starts cmd and feeds its output lines to the pager.
-func (p *pager) stream(cmd *exec.Cmd) tea.Cmd {
+// stream starts cmd and feeds its output to the pager; format turns each line
+// of it into the ones to show.
+func (p *pager) stream(cmd *exec.Cmd, format func(string) []string) tea.Cmd {
 	pagerSession++
 	p.session = pagerSession
 	p.live = true
@@ -131,10 +116,12 @@ func (p *pager) stream(cmd *exec.Cmd) tea.Cmd {
 		sc := bufio.NewScanner(pr)
 		sc.Buffer(make([]byte, 64*1024), 4<<20)
 		for sc.Scan() {
-			select {
-			case ch <- sc.Text():
-			case <-p.done:
-				return
+			for _, l := range format(sc.Text()) {
+				select {
+				case ch <- l:
+				case <-p.done:
+					return
+				}
 			}
 		}
 	}()
@@ -283,6 +270,11 @@ func (p *pager) key(m *Model, msg tea.KeyMsg) tea.Cmd {
 			}
 		}
 	}
+	if p.journal != nil {
+		if cmd, ok := p.journal.key(m, p, k); ok {
+			return cmd
+		}
+	}
 	switch k {
 	case "q", "ctrl+g", "esc", "enter": // RET opened the journal, so RET also goes back
 		p.stop()
@@ -427,6 +419,11 @@ func (p *pager) header(w int) string {
 		left = append(left, onOff("Follow", "f", p.follow))
 	}
 	left = append(left, onOff("Wrap", "w", p.wrap))
+	if p.journal != nil {
+		for _, f := range p.journal.filters() {
+			left = append(left, sKey.Render(f))
+		}
+	}
 	if p.filter != "" {
 		left = append(left, sDim.Render("Filter: ")+sKey.Render(p.filter))
 	}
@@ -450,8 +447,10 @@ func (p *pager) header(w int) string {
 }
 
 // streamed is true for a live command's output (the journal), as opposed to
-// static text (help, status).
-func (p *pager) streamed() bool { return p.live || p.ended != "" }
+// text that's all there: help, status, or a journal up to some moment.
+func (p *pager) streamed() bool {
+	return (p.live || p.ended != "") && (p.journal == nil || p.journal.q.Live())
+}
 
 func (p *pager) view(w, h int) string {
 	h = max(1, h-2)             // header + separator
@@ -475,6 +474,12 @@ func (p *pager) view(w, h int) string {
 	if p.loading {
 		out = append(out, gutter+sDim.Render("Loading…"))
 	}
+	if len(p.lines) == 0 && p.journal != nil {
+		out = append(out, gutter+sDim.Render(p.journal.empty(p)))
+		if p.note != "" {
+			out = append(out, gutter+sDim.Render(p.note))
+		}
+	}
 	if len(p.lines) == 0 && p.filter != "" {
 		out = append(out, gutter+sDim.Render("No "+strings.ToLower(p.title)+" match the filter (C-g clears it)."))
 	}
@@ -487,10 +492,10 @@ func (p *pager) style(s string) string {
 		return s
 	}
 	base := lipglossNone
-	switch {
-	case reErr.MatchString(s):
+	switch systemd.TextLevel(s) {
+	case systemd.LevelError:
 		base = sRed.Render
-	case reWarn.MatchString(s):
+	case systemd.LevelWarning:
 		base = sYellow.Render
 	}
 	if p.search == "" {

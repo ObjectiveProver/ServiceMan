@@ -24,10 +24,10 @@ type screenGroup struct {
 // screenGroups is the C-x menu. Small letters are ServiceMan's own screens,
 // capital letters open a file in Emacs.
 var screenGroups = []screenGroup{
-	{"", true, []screenKey{{"l", "Follow journal"}, {"i", "Status"}, {"e", "Edit service"}}},
+	{"", true, []screenKey{{"i", "Status"}, {"e", "Edit service"}}},
 	{": files in Emacs", true, []screenKey{{"L", "View log file"}, {"U", "Edit unit file"}, {"O", "Edit override"},
 		{"C", "Edit app config"}, {"E", "Edit env file"}}},
-	{"ServiceMan", false, []screenKey{{"p", "Problems"}, {"t", "Timers"}, {"c", "New service"}, {"a", "Track services"}, {"?", "Help"}, {"ctrl+c", "Quit"}}},
+	{"ServiceMan", false, []screenKey{{"l", "Follow all journals"}, {"p", "Problems"}, {"t", "Timers"}, {"c", "New service"}, {"a", "Track services"}, {"?", "Help"}, {"ctrl+c", "Quit"}}},
 }
 
 // commandNamed is the command called name, or nil.
@@ -120,7 +120,7 @@ func (m *Model) screensView(w, h int) string {
 	}
 
 	svc := m.selected()
-	var groups []string
+	var groups, short []string
 	for i, g := range screenGroups {
 		title := g.title
 		if g.service {
@@ -134,10 +134,28 @@ func (m *Model) screensView(w, h int) string {
 			lines = append(lines, trunc(gutter+sKey.Render(pad(r.key, keyW))+colGap+pad(r.cand.cell(false), nameW)+colGap+" "+sDesc.Render(r.cand.desc), w))
 		}
 		groups = append(groups, strings.Join(lines, "\n"))
+
+		// The same keys side by side, without descriptions.
+		cellW := keyW + len(colGap) + nameW
+		cols := max(1, (w-len(gutter)+len(colGap))/(cellW+len(colGap)))
+		short = append(short, lines[0])
+		for len(rows[i]) > 0 {
+			line := gutter
+			for _, r := range rows[i][:min(cols, len(rows[i]))] {
+				line += sKey.Render(pad(r.key, keyW)) + colGap + pad(r.cand.cell(false), nameW) + colGap
+			}
+			short = append(short, trunc(line, w))
+			rows[i] = rows[i][min(cols, len(rows[i])):]
+		}
 	}
+	// Every key matters more than the space between groups, and than what
+	// the keys do.
 	body := strings.Join(groups, "\n\n")
-	if strings.Count(body, "\n")+1 > h-2 { // a short terminal: every key matters more than the space between groups
+	if strings.Count(body, "\n")+1 > h-2 {
 		body = strings.Join(groups, "\n")
+	}
+	if strings.Count(body, "\n")+1 > h-2 {
+		body = strings.Join(short, "\n")
 	}
 	cancel := sDim.Render("Cancel (") + sKey.Render("C-g/ESC ESC") + sDim.Render(")")
 	return topBar(w, "Screens", nil, cancel) + "\n" + body

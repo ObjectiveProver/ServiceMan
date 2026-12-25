@@ -63,7 +63,12 @@ func (m *Model) showHelp() tea.Cmd {
 	}
 	row("")
 	row(gutter + sDim.Render("Press M-x to see all available commands"))
-	section("Log / status viewer")
+	section("Journal")
+	add("l", "Show everything, warnings and errors, or only errors (by the words in a line too, not only its priority)")
+	add("t", "Show a time range: 1h, 14:30, yesterday, 2026-12-24 03:00, or from..to")
+	add("b", "Show any boot, only since the computer started, or the time before that")
+	add("s", "Pick the services by parts of their names (empty: all the tracked ones)")
+	section("Journal / status viewer")
 	add("C-n C-p C-v M-v", "Scroll (also SPC / DEL)")
 	add("M-↑ / M-↓", "Top / bottom")
 	add("C-s / C-r", "Search forward / backward")

@@ -155,16 +155,16 @@ func hideJournal(t *testing.T) {
 
 func TestJournalHidden(t *testing.T) {
 	hideJournal(t)
-	if !journalHidden(config.System) || journalHidden(config.User) {
+	if !JournalHidden(config.System) || JournalHidden(config.User) {
 		t.Error("a system journal that can't be opened is hidden, and a user's own isn't")
 	}
 	p := filepath.Join(journalDirs[0], "machine", "system.journal")
 	os.Remove(p)
-	if journalHidden(config.System) {
+	if JournalHidden(config.System) {
 		t.Error("hidden without a journal")
 	}
 	os.WriteFile(p, nil, 0o644)
-	if journalHidden(config.System) {
+	if JournalHidden(config.System) {
 		t.Error("hidden though it can be read")
 	}
 }

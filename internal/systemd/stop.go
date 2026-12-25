@@ -161,34 +161,40 @@ func parseLog(out []byte) []LogLine {
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(make([]byte, 64*1024), 16<<20)
 	for sc.Scan() {
-		var raw map[string]any
-		if json.Unmarshal(sc.Bytes(), &raw) != nil {
-			continue
+		if l, ok := parseLogLine(sc.Bytes()); ok {
+			lines = append(lines, l)
 		}
-		f := map[string]string{}
-		for k, v := range raw {
-			switch v := v.(type) {
-			case string:
-				f[k] = v
-			case []any: // bytes, when the text isn't plain UTF-8
-				b := make([]byte, 0, len(v))
-				for _, n := range v {
-					if n, ok := n.(float64); ok {
-						b = append(b, byte(n))
-					}
-				}
-				f[k] = strings.ToValidUTF8(string(b), "�")
-			}
-		}
-		us, _ := strconv.ParseInt(f["__REALTIME_TIMESTAMP"], 10, 64)
-		prio, err := strconv.Atoi(f["PRIORITY"])
-		if err != nil {
-			prio = 6
-		}
-		lines = append(lines, LogLine{Time: time.UnixMicro(us), Text: f["MESSAGE"], Systemd: f["UNIT"] != "" || f["USER_UNIT"] != "",
-			priority: prio, id: f["MESSAGE_ID"], boot: f["_BOOT_ID"], fields: f})
 	}
 	return lines
+}
+
+func parseLogLine(b []byte) (LogLine, bool) {
+	var raw map[string]any
+	if json.Unmarshal(b, &raw) != nil {
+		return LogLine{}, false
+	}
+	f := map[string]string{}
+	for k, v := range raw {
+		switch v := v.(type) {
+		case string:
+			f[k] = v
+		case []any: // bytes, when the text isn't plain UTF-8
+			b := make([]byte, 0, len(v))
+			for _, n := range v {
+				if n, ok := n.(float64); ok {
+					b = append(b, byte(n))
+				}
+			}
+			f[k] = strings.ToValidUTF8(string(b), "�")
+		}
+	}
+	us, _ := strconv.ParseInt(f["__REALTIME_TIMESTAMP"], 10, 64)
+	prio, err := strconv.Atoi(f["PRIORITY"])
+	if err != nil {
+		prio = 6
+	}
+	return LogLine{Time: time.UnixMicro(us), Text: f["MESSAGE"], Systemd: f["UNIT"] != "" || f["USER_UNIT"] != "",
+		priority: prio, id: f["MESSAGE_ID"], boot: f["_BOOT_ID"], fields: f}, true
 }
 
 // journal runs journalctl -o json with args.
@@ -210,9 +216,9 @@ func journal(args ...string) ([]LogLine, error) {
 // journalDirs are where journald keeps its files, in a directory per machine.
 var journalDirs = []string{"/var/log/journal", "/run/log/journal"}
 
-// journalHidden reports whether this user can't read what a unit of the scope
+// JournalHidden reports whether this user can't read what a unit of the scope
 // logged. journalctl doesn't say so: it just finds nothing.
-func journalHidden(scope config.Scope) bool {
+func JournalHidden(scope config.Scope) bool {
 	if scope == config.User {
 		return false
 	}
@@ -266,7 +272,7 @@ func journalTime(t time.Time) string {
 // it comes from the journal first. ok is false when neither knows. hidden is
 // true when the journal may know, but this user can't read it.
 func LastStop(scope config.Scope, unit string, st Status) (s Stop, ok, hidden bool, err error) {
-	hidden = journalHidden(scope)
+	hidden = JournalHidden(scope)
 	log, err := journal(append([]string{"-n", "200"}, managerMatch(scope, unit)...)...)
 	stops, open := parseStops(log)
 	if open != nil && !IsRunning(st.ActiveState) && st.ActiveState != "deactivating" {

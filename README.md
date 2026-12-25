@@ -49,7 +49,8 @@ serviceman                   # opens the TUI
 | Run a binary from `~/.local/bin`      | `c`, pick the binary, `C-c C-c` to install        |
 | Run any other command as a service    | `c`, then **Custom command or path**              |
 | Edit a service                        | `e`, then `C-c C-c` to save                       |
-| Watch logs live                       | `RET`                                             |
+| Watch logs live                       | `RET`, or `C-x l` for all services together       |
+| Find what went wrong last night       | `l` (level) and `t` (time) in the journal         |
 | Restart it on every deploy            | `w` (watching on)                                 |
 | Check that a web service is up        | `M-x` **Set URL**; the HEALTH column shows it     |
 | Find out why a service stopped        | `M-x` **Why did it stop**                         |
@@ -88,9 +89,25 @@ it needs it.
 - **`M-x` runs any command**: type to find it by name.
 - **`C-x` opens a screen** with one more letter, from the services list or from another
   screen such as the journal. Its menu lists the letters. Small letters are ServiceMan's own
-  screens, such as `C-x l` for the journal; capital letters open a file in Emacs, such as
+  screens, such as `C-x p` for what has failed; capital letters open a file in Emacs, such as
   `C-x U` for the unit file.
 - `?` lists all keys. `ESC` works as Meta (`ESC x` = `M-x`).
+
+## Journals
+
+- `RET` follows the selected service's journal, and **`C-x l`** the journals of all tracked
+  services together, each line with its service's name.
+- Each filter has a key, and the top bar shows the ones that are on:
+
+| Key | Shows                                                                                |
+|-----|--------------------------------------------------------------------------------------|
+| `l` | Everything, warnings and errors, or only errors                                      |
+| `t` | A time range: `1h`, `14:30`, `yesterday`, `2026-12-24 03:00`, or from..to: `3h..2h`  |
+| `b` | Any boot, only since the computer started, or the time before that                   |
+| `s` | The services whose names contain any of the words; empty for all the tracked ones    |
+
+- The level counts what a line says (`error`, `failed`, `panic`, `warning`…) as well as its
+  priority, because everything a program just prints has the same priority.
 
 ## When something fails
 

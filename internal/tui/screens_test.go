@@ -54,24 +54,34 @@ func TestScreensMenu(t *testing.T) {
 	if len(lines) != m.h || !strings.Contains(lines[0], "Screens") || strings.TrimSpace(lines[len(lines)-1]) != "C-x-" {
 		t.Fatalf("not the menu:\n%s", view)
 	}
-	for _, want := range []string{"  web.service\n", "  l    Follow journal (RET)", "  web.service: files in Emacs\n", "  U    Edit unit file ", "  a    Track services (t)", "  C-c  Quit (q)"} {
+	for _, want := range []string{"  web.service\n", "  i    Status (i)", "  l    Follow all journals", "  web.service: files in Emacs\n", "  U    Edit unit file ", "  a    Track services (t)", "  C-c  Quit (q)"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the menu lacks %q:\n%s", want, view)
 		}
 	}
 	// A short terminal still shows every key.
-	m.h = 21
-	if view := ansi.Strip(m.View()); !strings.Contains(view, "  C-c  Quit") {
-		t.Errorf("Quit is cut off in %d lines:\n%s", m.h, view)
+	m.w, m.h = 80, 18
+	view = ansi.Strip(m.View())
+	for _, g := range screenGroups {
+		for _, k := range g.keys {
+			if !strings.Contains(view, emacsKey(k.key)+" ") || !strings.Contains(view, k.command) {
+				t.Errorf("C-x %s (%s) is cut off in %d lines:\n%s", k.key, k.command, m.h, view)
+			}
+		}
 	}
+	m.w, m.h = 110, 30
 	// Without services, only what doesn't need one.
 	m.cfg.Services = nil
-	if view := ansi.Strip(m.View()); strings.Contains(view, "Follow journal") || !strings.Contains(view, "New service (c)") {
+	if view := ansi.Strip(m.View()); strings.Contains(view, "Status (i)") || !strings.Contains(view, "New service (c)") {
 		t.Errorf("the menu without services:\n%s", view)
 	}
-	m.handleKey(runes("l"))
-	if m.msg != "No service selected" || m.mode != modeList {
-		t.Errorf("C-x l without services: %q", m.msg)
+	m.handleKey(keyCG)
+	for k, want := range map[string]string{"i": "No service selected", "l": "No tracked services"} {
+		m.handleKey(keyCX)
+		m.handleKey(runes(k))
+		if m.msg != want || m.mode != modeList {
+			t.Errorf("C-x %s without services: %q", k, m.msg)
+		}
 	}
 }
 
@@ -109,7 +119,7 @@ func TestScreensMenuCancel(t *testing.T) {
 func TestScreensFromViewer(t *testing.T) {
 	m := screensModel(t)
 	p := newPager("Journal", "web.service")
-	p.stream(exec.Command("sleep", "60"))
+	p.stream(exec.Command("sleep", "60"), nil)
 	m.pager, m.mode = p, modePager
 
 	m.handleKey(keyCX)
