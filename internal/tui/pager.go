@@ -34,8 +34,9 @@ type pager struct {
 	filterFn func(q string) ([]string, []int) // the lines that match q, and their hangs
 	filter   string
 
-	journal *journal // what a journal viewer shows
-	note    string   // shown when there are no lines
+	journal  *journal  // what a journal viewer shows
+	note     string    // shown when there are no lines
+	overview *overview // what the Overview shows
 
 	// live stream
 	session int

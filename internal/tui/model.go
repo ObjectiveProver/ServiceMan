@@ -392,6 +392,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.timers != nil && msg.timersAll {
 			cmd = tea.Batch(cmd, m.setTimers(msg.timers, msg.timersErr))
 		}
+		if m.pager != nil && m.pager.overview != nil {
+			cmd = tea.Batch(cmd, m.pager.overview.read(m.pager))
+		}
 		if m.bins != nil {
 			return tea.Batch(cmd, m.bins.reloadCmd(m)) // pick up newly deployed binaries and service changes
 		}
@@ -447,6 +450,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.pager == msg.p { // the viewer wasn't closed meanwhile
 			msg.p.loading = false
 			msg.p.setLines(msg.lines)
+		}
+		return nil
+
+	case overviewMsg:
+		if m.pager == msg.p {
+			m.showOverview(msg)
 		}
 		return nil
 

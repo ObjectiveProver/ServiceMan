@@ -53,6 +53,7 @@ serviceman                   # opens the TUI
 | Find what went wrong last night       | `l` (level) and `t` (time) in the journal         |
 | Restart it on every deploy            | `w` (watching on)                                 |
 | Check that a web service is up        | `M-x` **Set URL**; the HEALTH column shows it     |
+| See everything about a service        | `C-x o`                                           |
 | Find out why a service stopped        | `M-x` **Why did it stop**                         |
 | See everything that has failed        | `C-x p`                                           |
 | See what runs on a timer              | `C-x t`; `r` there runs it now                    |
@@ -92,6 +93,16 @@ it needs it.
   screens, such as `C-x p` for what has failed; capital letters open a file in Emacs, such as
   `C-x U` for the unit file.
 - `?` lists all keys. `ESC` works as Meta (`ESC x` = `M-x`).
+
+## Overview
+
+**`C-x o`** shows a service on one page, and keeps it up to date: its state and how its last
+run ended, its command, user, variables (only their names) and what systemd does when it
+stops, the ports it listens on, its memory and CPU use with their limits, its files, and the
+units it depends on. It also says when the program's file was replaced after the service
+started, so a restart would run the new one. `i` still shows systemd's own status.
+
+For system services, the ports and the replaced program are only known to root.
 
 ## Journals
 

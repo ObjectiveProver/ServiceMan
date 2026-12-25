@@ -24,7 +24,7 @@ type screenGroup struct {
 // screenGroups is the C-x menu. Small letters are ServiceMan's own screens,
 // capital letters open a file in Emacs.
 var screenGroups = []screenGroup{
-	{"", true, []screenKey{{"i", "Status"}, {"e", "Edit service"}}},
+	{"", true, []screenKey{{"o", "Overview"}, {"i", "Status"}, {"e", "Edit service"}}},
 	{": files in Emacs", true, []screenKey{{"L", "View log file"}, {"U", "Edit unit file"}, {"O", "Edit override"},
 		{"C", "Edit app config"}, {"E", "Edit env file"}}},
 	{"ServiceMan", false, []screenKey{{"l", "Follow all journals"}, {"p", "Problems"}, {"t", "Timers"}, {"c", "New service"}, {"a", "Track services"}, {"?", "Help"}, {"ctrl+c", "Quit"}}},
