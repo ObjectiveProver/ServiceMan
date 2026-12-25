@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -24,6 +26,9 @@ func (c candidate) cell(here bool) string {
 	return label + " " + sDim.Render("(") + sKey.Render(c.keys) + sDim.Render(")")
 }
 
+// refilter lists the commands that match what's typed, in their name, keys or
+// description. The ones whose name fits best come first, since RET runs the
+// first one: "unmask" is in the description of Mask too.
 func (p *prompt) refilter() {
 	p.matches = p.matches[:0]
 	q := p.ti.Value()
@@ -32,7 +37,27 @@ func (p *prompt) refilter() {
 			p.matches = append(p.matches, i)
 		}
 	}
+	if strings.TrimSpace(q) != "" {
+		slices.SortStableFunc(p.matches, func(a, b int) int {
+			return cmp.Compare(nameFit(q, p.candidates[a].name), nameFit(q, p.candidates[b].name))
+		})
+	}
 	p.sel = 0
+}
+
+// nameFit is how well a name fits what's typed: 0 for the name itself, 1 for
+// its beginning, 2 when all the words are in it, and 3 otherwise.
+func nameFit(q, name string) int {
+	q, name = strings.ToLower(strings.TrimSpace(q)), strings.ToLower(name)
+	switch {
+	case name == q:
+		return 0
+	case strings.HasPrefix(name, q):
+		return 1
+	case matchAll(q, name):
+		return 2
+	}
+	return 3
 }
 
 func (p *prompt) candidatesView(w, maxH int) string {

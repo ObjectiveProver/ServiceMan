@@ -78,3 +78,32 @@ func TestPaletteNoWrap(t *testing.T) {
 		t.Fatalf("no matches: sel=%d, want 0", p.sel)
 	}
 }
+
+// RET runs the first match, so typing a command's name puts it first, also
+// when the text is in the description of one before it.
+func TestPaletteOrder(t *testing.T) {
+	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 30}
+	m.openPalette()
+	p := m.prompt
+	first := func(q string) string {
+		p.ti.SetValue(q)
+		p.refilter()
+		if len(p.matches) == 0 {
+			return ""
+		}
+		return p.candidates[p.matches[0]].name
+	}
+	if got := first(""); got != p.candidates[0].name {
+		t.Errorf("nothing typed: %q is first", got)
+	}
+	for _, c := range p.candidates {
+		if got := first(strings.ToLower(c.name)); got != c.name {
+			t.Errorf("%q typed: %q is first", c.name, got)
+		}
+	}
+	for q, want := range map[string]string{"restart f": "Restart failed services", "failed restart": "Restart failed services", "nginx": ""} {
+		if got := first(q); got != want {
+			t.Errorf("%q typed: %q is first, want %q", q, got, want)
+		}
+	}
+}
