@@ -209,7 +209,7 @@ func (p *picker) listKey(m *Model, msg tea.KeyMsg) tea.Cmd {
 				m.setMsg("Tracking %s (%s)%s", e.Unit, e.Scope, trackedNote(ui.info, ui.bin, filled))
 				cmd = m.healthCmd()
 			default:
-				m.setMsg("Tracking %s (%s) — u in the list sets a health URL", e.Unit, e.Scope)
+				m.setMsg("Tracking %s (%s) — M-x \"Set URL\" sets a health URL", e.Unit, e.Scope)
 			}
 		}
 		p.cursor = min(p.cursor+1, len(p.shown)-1)

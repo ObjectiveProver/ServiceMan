@@ -85,7 +85,7 @@ func Run() error {
 	m := &Model{cfg: cfg, status: map[string]systemd.Status{}, health: map[string]healthResult{},
 		infoCache: &whodis.Cache{}}
 	if len(cfg.Services) == 0 {
-		m.setMsg("No services tracked yet — press a to add existing ones, c to create one, ? for help")
+		m.setMsg("No services tracked yet — press t to add existing ones, c to create one, ? for help")
 	}
 	if v, err := configfile.FileVersion(config.Path()); err == nil && v < config.CurrentVersion {
 		m.setErr("The config is version %d, current is %d — run `serviceman config update` to add the new settings", v, config.CurrentVersion)

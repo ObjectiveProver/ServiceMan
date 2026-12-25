@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"serviceman/internal/config"
 	"serviceman/internal/systemd"
 )
 
@@ -24,5 +25,13 @@ func TestStateCellQuickExit(t *testing.T) {
 	}
 	if note := ansi.Strip(quickExitNote(st)); !strings.Contains(note, "exited with status 1 0.2s after starting") {
 		t.Errorf("crash note: %q", note)
+	}
+}
+
+// The empty list names the keys that fill it.
+func TestEmptyListHint(t *testing.T) {
+	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 30}
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "Press t to add existing units, c to create a new one.") {
+		t.Errorf("no hint in the empty list:\n%s", view)
 	}
 }

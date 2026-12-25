@@ -128,7 +128,7 @@ func (m *Model) listView(w, h int) string {
 		m.offset = m.cursor - listH + 1
 	}
 	if len(rows) == 0 {
-		msg := "  No tracked services. Press a to add existing units, c to create a new one."
+		msg := "  No tracked services. Press t to add existing units, c to create a new one."
 		if m.filter != "" {
 			msg = "  No services match the filter (C-g clears it)."
 		}
