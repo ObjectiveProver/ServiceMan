@@ -14,7 +14,7 @@ import (
 // M-x is a full-height screen with the standard top bar; the footer keeps
 // the M-x input.
 func TestPaletteFullScreen(t *testing.T) {
-	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 30}
+	m := &Model{cfg: &config.Config{}, status: map[string]systemd.Status{}, w: 100, h: 50}
 	m.openPalette()
 	lines := strings.Split(ansi.Strip(m.View()), "\n")
 	if len(lines) != m.h {

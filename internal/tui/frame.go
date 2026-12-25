@@ -14,12 +14,10 @@ func (m *Model) footer() string {
 	switch {
 	case m.prompt != nil:
 		b.WriteString(m.prompt.view(m.w))
+	case m.msg != "" && (m.msgKeep || m.msgErr):
+		b.WriteString(m.answerView())
 	case m.msg != "":
-		st := sDim
-		if m.msgErr {
-			st = sRed
-		}
-		b.WriteString(trunc(gutter+st.Render(m.msg), m.w))
+		b.WriteString(trunc(gutter+sDim.Render(m.msg), m.w))
 	default:
 		b.WriteString(m.keyHints())
 	}

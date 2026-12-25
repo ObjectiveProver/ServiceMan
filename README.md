@@ -52,6 +52,8 @@ serviceman                   # opens the TUI
 | Watch logs live                       | `RET`                                             |
 | Restart it on every deploy            | `w` (watching on)                                 |
 | Check that a web service is up        | `M-x` **Set URL**; the HEALTH column shows it     |
+| Find out why a service stopped        | `M-x` **Why did it stop**                         |
+| Look for mistakes in a unit file      | `M-x` **Check unit file**                         |
 | Give a service its secrets            | `M-x` **Set env file**                            |
 | Open the app's own config             | `M-x` **Edit app config**                         |
 
@@ -87,6 +89,20 @@ it needs it.
   screens, such as `C-x l` for the journal; capital letters open a file in Emacs, such as
   `C-x U` for the unit file.
 - `?` lists all keys. `ESC` works as Meta (`ESC x` = `M-x`).
+
+## When something fails
+
+- **`M-x` Why did it stop** says how the selected service's last run ended, also when it's
+  running again:
+
+  ```
+  web.service stopped 3h 20m ago (14:40), 0.2s after starting: exited with status 1.
+  Its last line: cannot open config: permission denied
+  systemd restarted it 3 times, then gave up.
+  ```
+
+- For system services, the journal's part of the answer needs membership of the
+  `systemd-journal` group (or `adm`).
 
 ## The ServiceMan daemon
 

@@ -36,6 +36,7 @@ func init() {
 		{"Status", "i", "Show the service's systemd status", true, func(m *Model, s *config.Service) tea.Cmd {
 			return m.showStatic("Status", s.Unit, systemd.Systemctl(s.Scope, "status", "--no-pager", "-l", "-n", "30", "--", s.Unit))
 		}},
+		{"Why did it stop", "", "Say how the service's last run ended: its exit status, its last line, and what systemd did next", true, func(m *Model, s *config.Service) tea.Cmd { return m.whyStopped(*s) }},
 		{"Start or stop", "s", "Start the service, or stop it if it's running", true, func(m *Model, s *config.Service) tea.Cmd {
 			if systemd.IsRunning(m.status[s.Key()].ActiveState) {
 				return act("stop")(m, s)
@@ -53,9 +54,17 @@ func init() {
 			}
 			return act(verb)(m, s)
 		}},
+		{"Reset failed", "", "Clear the service's failed state and its count of restarts, without starting it", true, func(m *Model, s *config.Service) tea.Cmd {
+			if st, known := m.status[s.Key()]; known && st.ActiveState != "failed" {
+				m.setMsg("%s isn't in a failed state", s.Unit)
+				return nil
+			}
+			return m.resetFailed(*s)
+		}},
 		{"Edit service", "e", "Edit the service in a form (opens Emacs if the form can't show all its settings)", true, func(m *Model, s *config.Service) tea.Cmd { return m.openEditForm(*s) }},
 		{"Edit unit file", "", "Edit the unit file in Emacs (for units installed by the system, edits an override file instead)", true, func(m *Model, s *config.Service) tea.Cmd { return m.edit(s, false, "") }},
 		{"Edit override", "", "Edit the service's override file in Emacs", true, func(m *Model, s *config.Service) tea.Cmd { return m.edit(s, true, "") }},
+		{"Check unit file", "", "Look for mistakes in the unit file and its overrides, such as misspelled settings or a missing program", true, func(m *Model, s *config.Service) tea.Cmd { return m.checkUnit(*s) }},
 		{"Reload unit files", "", "Make systemd read the unit files again after they were changed (daemon-reload; e does this by itself)", true, func(m *Model, s *config.Service) tea.Cmd {
 			q, i := systemd.DaemonReloadCmds(s.Scope)
 			return m.runSystemctl(q, i, "systemctl daemon-reload ("+string(s.Scope)+")")

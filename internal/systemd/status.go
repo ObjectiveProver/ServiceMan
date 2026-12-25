@@ -35,10 +35,13 @@ type Status struct {
 	ExitStatus int           // the exit status, or the signal number when killed
 	RunTime    time.Duration // how long the last main process ran (0 = unknown)
 	SelfExit   bool          // it ended on its own, not because the unit was stopped
+
+	Result  string    // how the last run ended: "success", "exit-code", "timeout"…
+	Changed time.Time // when the unit got into its current state
 }
 
 var showProps = "Id,Description,LoadState,ActiveState,SubState,UnitFileState,FragmentPath,MainPID,MemoryCurrent,ActiveEnterTimestamp,NRestarts,NeedDaemonReload,ExecStart,DropInPaths,EnvironmentFiles," +
-	"Type,ExecMainCode,ExecMainStatus,ExecMainStartTimestampMonotonic,ExecMainExitTimestampMonotonic,ActiveExitTimestampMonotonic"
+	"Type,ExecMainCode,ExecMainStatus,ExecMainStartTimestampMonotonic,ExecMainExitTimestampMonotonic,ActiveExitTimestampMonotonic,Result,StateChangeTimestamp"
 
 // QuickExitAfter is how soon after starting an exit counts as "right away".
 const QuickExitAfter = 5 * time.Second
@@ -99,6 +102,15 @@ func parseEnvFile(v string) string {
 	return strings.TrimSpace(v)
 }
 
+// parseUnixTime reads a timestamp property as --timestamp=unix prints it
+// ("@1798229091"); it's zero for none.
+func parseUnixTime(v string) time.Time {
+	if n, err := strconv.ParseInt(strings.TrimPrefix(v, "@"), 10, 64); err == nil && n > 0 {
+		return time.Unix(n, 0)
+	}
+	return time.Time{}
+}
+
 // ShowTimeout bounds one systemctl show; normally it takes milliseconds.
 const ShowTimeout = 15 * time.Second
 
@@ -148,9 +160,11 @@ func Show(scope config.Scope, units []string) (map[string]Status, error) {
 					st.Memory = n
 				}
 			case "ActiveEnterTimestamp":
-				if n, err := strconv.ParseInt(strings.TrimPrefix(v, "@"), 10, 64); err == nil && n > 0 {
-					st.Since = time.Unix(n, 0)
-				}
+				st.Since = parseUnixTime(v)
+			case "StateChangeTimestamp":
+				st.Changed = parseUnixTime(v)
+			case "Result":
+				st.Result = v
 			case "NRestarts":
 				st.NRestarts, _ = strconv.Atoi(v)
 			case "NeedDaemonReload":
@@ -292,6 +306,24 @@ func ListAll(scope config.Scope) ([]UnitEntry, error) {
 	}
 	sort.Slice(res, func(i, j int) bool { return strings.ToLower(res[i].Unit) < strings.ToLower(res[j].Unit) })
 	return res, nil
+}
+
+// Verify checks a unit's files, drop-ins included, without loading them, and
+// returns the problems found (nil for none).
+func Verify(scope config.Scope, unit string) (problems []string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), ShowTimeout)
+	defer cancel()
+	args := append(scopeArgs(scope), "verify", "--man=no", "--recursive-errors=no", "--", unit)
+	out, err := exec.CommandContext(ctx, "systemd-analyze", args...).CombinedOutput()
+	for _, l := range strings.Split(string(out), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			problems = append(problems, l)
+		}
+	}
+	if len(problems) > 0 {
+		return problems, nil // it also exits with 1 for some of them
+	}
+	return nil, err
 }
 
 // IsRunning reports whether an ActiveState means the unit is up or on its

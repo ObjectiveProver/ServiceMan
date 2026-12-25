@@ -1,0 +1,3 @@
+{"__REALTIME_TIMESTAMP":"1798229141723008","_BOOT_ID":"b1","USER_UNIT":"app.service","MESSAGE":"Started app.service.","MESSAGE_ID":"39f53479d3a045ac8e11786248231fbf","PRIORITY":"6","JOB_TYPE":"start"}
+{"__REALTIME_TIMESTAMP":"1798229143173064","_BOOT_ID":"b1","USER_UNIT":"app.service","MESSAGE":"app.service: Main process exited, code=dumped, status=11/SEGV","MESSAGE_ID":"98e322203f7a4ed290d09fe03c09fe15","PRIORITY":"4","EXIT_CODE":"dumped","EXIT_STATUS":"11","COMMAND":"ExecStart"}
+{"__REALTIME_TIMESTAMP":"1798229143173355","_BOOT_ID":"b1","USER_UNIT":"app.service","MESSAGE":"app.service: Failed with result 'core-dump'.","MESSAGE_ID":"d9b373ed55a64feb8242e02dbe79a49c","PRIORITY":"4","UNIT_RESULT":"core-dump"}

@@ -1,0 +1,4 @@
+{"__REALTIME_TIMESTAMP":"1798229141708680","_BOOT_ID":"b1","USER_UNIT":"app.service","MESSAGE":"Starting app.service...","MESSAGE_ID":"7d4958e842da4a758f6c1cdc7b36dcc5","PRIORITY":"6","JOB_TYPE":"start"}
+{"__REALTIME_TIMESTAMP":"1798229141713482","_BOOT_ID":"b1","USER_UNIT":"app.service","MESSAGE":"app.service: Control process exited, code=exited, status=1/FAILURE","MESSAGE_ID":"98e322203f7a4ed290d09fe03c09fe15","PRIORITY":"5","EXIT_CODE":"exited","EXIT_STATUS":"1","COMMAND":"ExecStartPre"}
+{"__REALTIME_TIMESTAMP":"1798229141713553","_BOOT_ID":"b1","USER_UNIT":"app.service","MESSAGE":"app.service: Failed with result 'exit-code'.","MESSAGE_ID":"d9b373ed55a64feb8242e02dbe79a49c","PRIORITY":"4","UNIT_RESULT":"exit-code"}
+{"__REALTIME_TIMESTAMP":"1798229141713698","_BOOT_ID":"b1","USER_UNIT":"app.service","MESSAGE":"Failed to start app.service.","MESSAGE_ID":"be02cf6855d2428ba40df7e9d022f03d","PRIORITY":"3","JOB_TYPE":"start"}

@@ -48,10 +48,11 @@ type Model struct {
 	// finishes late is dropped.
 	refreshSeq, statusSeq int
 
-	msg    string
-	msgErr bool
-	msgSeq int // bumped by setMsg/setErr so each message gets its own 5 s timer
-	prefix string
+	msg     string
+	msgErr  bool
+	msgKeep bool // msg is an answer (setAnswer): it stays until the next key
+	msgSeq  int  // bumped by setMsg/setErr so each message gets its own 5 s timer
+	prefix  string
 
 	// showPreview shows the unit preview in the New/Edit Service form. It's
 	// hidden until C-c C-p turns it on, and stays that way for the next forms
@@ -176,16 +177,17 @@ func fetchStatus(svcs []config.Service) (status map[string]systemd.Status, daemo
 // ------------------------------------------------------------------ helpers
 
 func (m *Model) setMsg(format string, a ...any) {
-	m.msg, m.msgErr = fmt.Sprintf(format, a...), false
+	m.msg, m.msgErr, m.msgKeep = fmt.Sprintf(format, a...), false, false
 	m.msgSeq++
 }
 func (m *Model) setErr(format string, a ...any) {
-	m.msg, m.msgErr = fmt.Sprintf(format, a...), true
+	m.msg, m.msgErr, m.msgKeep = fmt.Sprintf(format, a...), true, false
 	m.msgSeq++
 }
 
 // msgTimeout is how long an echo-area message stays before the key
-// reference comes back. Errors don't expire; the next key clears them.
+// reference comes back. Errors and answers don't expire; the next key clears
+// them.
 const msgTimeout = 5 * time.Second
 
 type clearMsgMsg struct{ seq int }
@@ -308,9 +310,9 @@ func exitCode(err error) int {
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if c, ok := msg.(clearMsgMsg); ok {
-		// Only the latest message expires; errors and prefix prompts like
-		// "C-x-" stay until the next key.
-		if c.seq == m.msgSeq && m.prefix == "" && !m.msgErr {
+		// Only the latest message expires; errors, answers and prefix prompts
+		// like "C-x-" stay until the next key.
+		if c.seq == m.msgSeq && m.prefix == "" && !m.msgErr && !m.msgKeep {
 			m.msg, m.msgErr = "", false
 		}
 		return m, nil
@@ -355,6 +357,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.bins != nil {
 			return m.bins.reloadCmd(m) // pick up newly deployed binaries and service changes
 		}
+		return nil
+
+	case answerMsg:
+		m.setAnswer(msg)
 		return nil
 
 	case binsLoadedMsg:
