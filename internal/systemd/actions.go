@@ -2,6 +2,7 @@ package systemd
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,13 +41,20 @@ func ActionCmds(scope config.Scope, verb, unit string) (quick, interactive *exec
 		func(ctl string) string { return ctl + " " + verb + ` -- "$SERVICEMAN_UNIT"` })
 }
 
+// quickTimeout is how long RunQuick waits.
+var quickTimeout = 90 * time.Second
+
 // RunQuick runs a quick command. needsAuth is true when sudo wanted a password.
 func RunQuick(cmd *exec.Cmd) (needsAuth bool, err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), quickTimeout)
 	defer cancel()
 	c := exec.CommandContext(ctx, cmd.Path, cmd.Args[1:]...)
 	c.Env = cmd.Env
+	c.WaitDelay = 100 * time.Millisecond // systemctl may outlive the shell that ran it
 	_, err = run(c)
+	if ctx.Err() != nil {
+		return false, fmt.Errorf("not done after %.0f s, but systemd carries on with it", quickTimeout.Seconds())
+	}
 	if err != nil {
 		m := strings.ToLower(err.Error())
 		if strings.Contains(m, "password is required") || strings.Contains(m, "terminal is required") ||

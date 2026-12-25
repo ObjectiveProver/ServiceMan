@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"serviceman/internal/config"
 )
@@ -45,7 +46,7 @@ func TestSetEnvFileCmd(t *testing.T) {
 // the shell, and RunQuick reports its errors.
 func TestActionCmds(t *testing.T) {
 	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\nfor a; do echo \"[$a]\"; done >> \"$0.log\"\n[ \"$4\" != fail ] || { echo 'boom' >&2; exit 1; }\n"), 0o755)
+	os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\nfor a; do echo \"[$a]\"; done >> \"$0.log\"\n"), 0o755)
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
 	q, i := ActionCmds(config.User, "restart", `a$b'c\x2d.service`)
@@ -60,7 +61,25 @@ func TestActionCmds(t *testing.T) {
 		t.Errorf("systemctl got\n%s\nwant\n%s", log, want)
 	}
 
-	q, _ = ActionCmds(config.User, "stop", "fail")
+	// A oneshot's start lasts as long as its program, e.g. a backup.
+	defer func(d time.Duration) { quickTimeout = d }(quickTimeout)
+	quickTimeout = 100 * time.Millisecond
+	os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\nsleep 3\n"), 0o755)
+	q, _ = ActionCmds(config.User, "start", "backup.service")
+	began := time.Now()
+	if needAuth, err := RunQuick(q); needAuth || err == nil || !strings.Contains(err.Error(), "systemd carries on") {
+		t.Errorf("RunQuick = %v, %v; want systemd to carry on", needAuth, err)
+	}
+	if d := time.Since(began); d > 2*time.Second {
+		t.Errorf("RunQuick waited %s", d)
+	}
+}
+
+func TestActionCmdsError(t *testing.T) {
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\necho 'boom' >&2; exit 1\n"), 0o755)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	q, _ := ActionCmds(config.User, "stop", "fail")
 	if needAuth, err := RunQuick(q); needAuth || err == nil || err.Error() != "boom" {
 		t.Errorf("RunQuick = %v, %v; want false, boom", needAuth, err)
 	}
